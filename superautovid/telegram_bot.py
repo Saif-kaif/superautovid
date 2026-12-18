@@ -197,8 +197,13 @@ def _report(record, cfg):
 
 def _handle_message(message, token, cfg, state):
     chat_id = str(message["chat"]["id"])
-    allowed_chat = env("TELEGRAM_CHAT_ID", False)
-    if allowed_chat and chat_id != str(allowed_chat):
+    allowed_chat = str(env("TELEGRAM_CHAT_ID", False) or "").strip()
+    sender = str((message.get("from") or {}).get("id", ""))
+    # Security: obey ONLY the owner's own private chat. Messages from anyone else (or from groups,
+    # forwarded bots, unknown users) are ignored completely - nothing is downloaded or uploaded.
+    if not allowed_chat or chat_id != allowed_chat or sender != allowed_chat \
+            or (message.get("chat") or {}).get("type") != "private":
+        log(f"ignored a message from chat {chat_id} (not the owner)")
         return
 
     text = (message.get("text") or "").strip()
