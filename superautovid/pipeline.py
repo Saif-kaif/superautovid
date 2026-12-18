@@ -105,7 +105,8 @@ def make_video(cfg, out_dir, topic=None, style="explainer", script_path=None, ep
     src = "\n".join(f"- {s.get('title', '')} {s.get('url', '')}".strip() for s in script.get("sources", []) if s.get("url"))
     if src:
         parts.append("Sources:\n" + src)
-    meta = {"title": md["title"], "description": "\n\n".join(x for x in parts if x), "tags": md["tags"],
+    voices = list(dict.fromkeys(tts.USED))
+    meta = {"voice": ", ".join(voices) or "cached", "title": md["title"], "description": "\n\n".join(x for x in parts if x), "tags": md["tags"],
             "style": style, "topic": script.get("topic", "")}
     write_json(out_dir / "meta.json", meta)
     log("done ->", final)

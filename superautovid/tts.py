@@ -12,6 +12,9 @@ import requests
 from .util import env, load_config, log, media_duration, run
 
 
+USED = []   # voice providers used in this run (shown in the Telegram review)
+
+
 def _silent(text, out, cfg):
     seconds = max(1.5, len(text.split()) * 0.42)
     run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
@@ -248,6 +251,7 @@ def synthesize_batch(texts, outs, cfg):
                     "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,areverse",
              "-codec:a", "libmp3lame", "-q:a", "3", out])
         results.append((str(out), media_duration(out), None))
+    USED.append("gemini")
     log(f"TTS: Gemini narration split into {len(outs)} scenes ({total:.1f}s)")
     return results
 
@@ -329,7 +333,9 @@ def synthesize(text, out, cfg, skip=()):
             raise SystemExit(f"unknown tts.provider {name}")
         try:
             log(f"TTS: trying {name}")
-            return _IMPLEMENTATIONS[name](text, str(out), cfg)
+            res = _IMPLEMENTATIONS[name](text, str(out), cfg)
+            USED.append(name)
+            return res
         except (Exception, SystemExit) as exc:
             log(f"TTS: {name} failed -> {str(exc)[:300]}")
             errors.append(f"{name}: {exc}")

@@ -327,7 +327,7 @@ def write_script(topic, facts, style, cfg):
     n_scenes = max(10, int(target / 4))
     system = (
         "You write scripts for faceless vertical short videos in Bengali (Bangla script). "
-        "Use simple spoken Bengali, short sentences. Use Bengali digits (০-৯) in narration. "
+        "Write narration the way a friendly Bangladeshi person TALKS, not the way a textbook reads: everyday standard colloquial Bangla (cholito), short natural sentences, small spoken connectors like 'আচ্ছা', 'ভাবো তো', 'মজার ব্যাপার হলো', questions to the viewer, and commas where a speaker would breathe. Never use sadhu bhasha or stiff bookish words. Write numbers as words a person would say. "
         "Use ONLY facts from the FACTS section. Never invent numbers, dates or quotes. "
         "Do not depict real people's faces; avoid logos and on-image text in image prompts. "
         "Reply with a single JSON object and nothing else."

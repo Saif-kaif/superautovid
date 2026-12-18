@@ -109,7 +109,10 @@ def telegram(out_dir, text_extra="", remaining=None):
         return None
     out_dir = pathlib.Path(out_dir).resolve()
     meta = read_json(out_dir / "meta.json")
-    caption = f"ভিডিও রিভিউ: {meta.get('title', '')}\n\n{text_extra}\n"
+    caption = f"ভিডিও রিভিউ: {meta.get('title', '')}\n"
+    if meta.get("voice"):
+        caption += f"🎙 কণ্ঠ: {meta['voice']}\n"
+    caption += f"\n{text_extra}\n"
     caption += "আপলোড করতে এই ভিডিও মেসেজের reply হিসেবে upload লিখুন।\n"
     caption += "বিকল্প হিসেবে reply করে নতুন ভিডিওও পাঠাতে পারেন।\n"
     caption += "অথবা /remaining লিখে বাকি স্ক্রিপ্ট দেখুন।"
