@@ -3,6 +3,12 @@ name: Voice samples
 # Sends the same Bengali sentence in 8 female voices to Telegram so you can choose by ear.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Only this voice service (gemini, sarvam or edge). Empty = all."
+        required: false
+        default: "gemini"
+        type: string
 
 permissions:
   contents: read
@@ -24,4 +30,5 @@ jobs:
           SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ONLY: ${{ inputs.only }}
         run: python -m superautovid.voice_samples

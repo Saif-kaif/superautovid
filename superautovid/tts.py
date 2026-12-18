@@ -131,30 +131,28 @@ def _gemini_wav(text, wav, cfg, style_extra=""):
     style = voice.get("gemini_voice_style",
                       "Speak naturally in Bangladeshi Bengali with a warm, conversational tone.") + style_extra
 
-    def body(with_system):
+    def body(with_lang=True):
+        # Gemini TTS models do not accept a system/developer instruction, so the speaking style is
+        # given as a short spoken-style direction at the top of the text itself.
+        prompt = (f"{style}\nRead the following Bengali text aloud exactly as written, "
+                  f"in that style:\n\n{text}")
         b = {
-            "contents": [{"parts": [{"text": text if with_system else f"{style}\n\n{text}"}]}],
+            "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
                 "responseModalities": ["AUDIO"],
-                "speechConfig": {
-                    "languageCode": voice.get("gemini_language", "bn-BD"),
-                    "voiceConfig": {"prebuiltVoiceConfig": {
-                        "voiceName": voice.get("gemini_voice_name", "Sulafat")}},
-                },
+                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {
+                    "voiceName": voice.get("gemini_voice_name", "Sulafat")}}},
             },
         }
-        if with_system:
-            b["systemInstruction"] = {"parts": [{"text": style}]}
+        if with_lang:
+            b["generationConfig"]["speechConfig"]["languageCode"] = voice.get("gemini_language", "bn-BD")
         return b
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     response = requests.post(url, params={"key": api_key}, json=body(True), timeout=600)
-    if response.status_code == 400 and ("system" in response.text.lower() or "language" in response.text.lower()):
-        log("Gemini TTS: retrying with the style inside the text")
-        b = body(False)
-        if "language" in response.text.lower():
-            b["generationConfig"]["speechConfig"].pop("languageCode", None)
-        response = requests.post(url, params={"key": api_key}, json=b, timeout=600)
+    if response.status_code == 400:
+        log("Gemini TTS: retrying without languageCode -> " + response.text[:150].replace("\n", " "))
+        response = requests.post(url, params={"key": api_key}, json=body(False), timeout=600)
     if response.status_code >= 400:
         raise RuntimeError(f"Gemini TTS error {response.status_code}: {response.text[:400]}")
     parts = response.json().get("candidates", [{}])[0].get("content", {}).get("parts", [])

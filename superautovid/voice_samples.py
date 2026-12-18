@@ -2,6 +2,7 @@
 Run:  python -m superautovid.voice_samples
 Each Gemini sample uses one Gemini TTS request (free tier: about 10 a day)."""
 import copy
+import os
 import pathlib
 import tempfile
 
@@ -39,7 +40,9 @@ def main():
     tmp = pathlib.Path(tempfile.mkdtemp())
     requests.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=30, data={
         "chat_id": chat, "text": "🎧 কণ্ঠের নমুনা আসছে। শুনে যেটা সবচেয়ে স্বাভাবিক লাগে, তার নাম জানান।"})
-    for i, (title, provider, override) in enumerate(CANDIDATES):
+    only = os.environ.get("ONLY", "").strip().lower()
+    cands = [c for c in CANDIDATES if not only or c[1] == only]
+    for i, (title, provider, override) in enumerate(cands):
         c = copy.deepcopy(cfg)
         for section, values in override.items():
             c.setdefault(section, {}).update(values)
