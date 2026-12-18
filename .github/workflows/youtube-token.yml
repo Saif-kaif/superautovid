@@ -1,0 +1,77 @@
+name: YouTube token (one time setup)
+
+# Step 1: run with "code" empty  -> your Telegram bot sends you a Google sign-in link.
+# Step 2: open the link, allow access. The browser then opens a page that does not load
+#         (http://localhost/?code=...). Copy the text after "code=" up to "&scope".
+# Step 3: run again and paste that text into "code" -> the bot sends you the refresh token.
+#         Save it as the repository secret YT_REFRESH_TOKEN, then delete that Telegram message.
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "Leave empty the first time. Second time: paste the code from the localhost address."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  token:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make the sign-in link or exchange the code
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CODE: ${{ inputs.code }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.parse, urllib.request
+
+          def tg(text):
+              data = urllib.parse.urlencode({"chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": text,
+                                             "disable_web_page_preview": "true"}).encode()
+              urllib.request.urlopen("https://api.telegram.org/bot%s/sendMessage" % os.environ["TELEGRAM_BOT_TOKEN"], data, timeout=60)
+
+          cid, secret = os.environ.get("YT_CLIENT_ID", "").strip(), os.environ.get("YT_CLIENT_SECRET", "").strip()
+          if not cid or not secret:
+              tg("YouTube setup: YT_CLIENT_ID or YT_CLIENT_SECRET secret is missing in GitHub.")
+              sys.exit("missing YT_CLIENT_ID / YT_CLIENT_SECRET")
+          redirect = "http://localhost"
+          code = urllib.parse.unquote(os.environ.get("CODE", "").strip())
+          if code.startswith("http"):
+              code = urllib.parse.parse_qs(urllib.parse.urlparse(code).query).get("code", [""])[0]
+          code = code.split("&")[0].replace("code=", "")
+
+          if not code:
+              url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
+                  "client_id": cid, "redirect_uri": redirect, "response_type": "code",
+                  "scope": "https://www.googleapis.com/auth/youtube.upload",
+                  "access_type": "offline", "prompt": "consent"})
+              tg("YouTube setup step 1:\nOpen this link, choose the account of your channel and press Allow.\n"
+                 "(If it says the app is not verified: Advanced -> Go to superautovid.)\n\n" + url +
+                 "\n\nAfter Allow, the page will NOT load. Copy the whole address from the address bar "
+                 "(starts with http://localhost/?code=) and run the workflow again with it in the code box.")
+              print("Sign-in link sent to Telegram.")
+              sys.exit(0)
+
+          body = urllib.parse.urlencode({"client_id": cid, "client_secret": secret, "code": code,
+                                         "grant_type": "authorization_code", "redirect_uri": redirect}).encode()
+          try:
+              res = json.load(urllib.request.urlopen("https://oauth2.googleapis.com/token", body, timeout=60))
+          except urllib.error.HTTPError as e:
+              msg = e.read().decode()[:300]
+              tg("YouTube setup failed: " + msg + "\nRun step 1 again (code empty) and use a fresh code quickly.")
+              sys.exit("token exchange failed: " + msg)
+          rt = res.get("refresh_token")
+          if not rt:
+              tg("YouTube setup: Google gave no refresh token. Run step 1 again.")
+              sys.exit("no refresh token")
+          tg("YouTube setup done. Copy the line below into GitHub secret YT_REFRESH_TOKEN, "
+             "then DELETE this message:\n\n" + rt)
+          print("Refresh token sent to Telegram.")
+          PY
