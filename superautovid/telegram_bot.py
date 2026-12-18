@@ -318,6 +318,14 @@ def poll(config_path=None, watch=False):
                     _send(token, chat_id, f"কমান্ড প্রসেস ব্যর্থ: {str(exc)[:700]}")
             _save(state)
         _save(state)
+        if updates:
+            # Tell Telegram these updates are handled, so they are never delivered again even if
+            # saving state/telegram.json back to the repository fails (prevents double uploads).
+            try:
+                _api(token, "getUpdates", data={"offset": state["offset"] + 1, "timeout": 0,
+                                                "allowed_updates": '["message"]'})
+            except Exception as exc:
+                log(f"could not confirm Telegram updates: {exc}")
         if not watch:
             break
         if not updates:
