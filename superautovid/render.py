@@ -396,4 +396,31 @@ def render_video(script, assets, cfg, workdir, episode, out):
         add_music(joined, music, cfg["video"].get("music_volume", 0.08), out)
     else:
         pathlib.Path(out).write_bytes(joined.read_bytes())
+    fit_size(out, cfg["video"].get("max_mb", 19), workdir)
     return out
+
+
+def fit_size(path, max_mb, workdir):
+    """Telegram bots can send at most 50 MB and download at most 20 MB (needed for the 'upload' reply),
+    so the final video is re-encoded to stay under max_mb when real stock footage makes it bigger."""
+    path = pathlib.Path(path)
+    size_mb = path.stat().st_size / 1048576
+    if size_mb <= max_mb:
+        return path
+    from .util import media_duration
+    dur = max(media_duration(path), 1.0)
+    for factor in (0.92, 0.80, 0.68):
+        kbps = int(max_mb * 8192 * factor / dur) - 128
+        kbps = max(kbps, 600)
+        tmp = pathlib.Path(workdir) / "final_small.mp4"
+        log(f"final video is {size_mb:.1f} MB, re-encoding at {kbps} kbps to fit {max_mb} MB")
+        run(["ffmpeg", "-y", "-v", "error", "-i", path, "-c:v", "libx264", "-preset", "veryfast",
+             "-b:v", f"{kbps}k", "-maxrate", f"{int(kbps * 1.3)}k", "-bufsize", f"{kbps * 2}k",
+             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", tmp])
+        if tmp.stat().st_size / 1048576 <= max_mb:
+            tmp.replace(path)
+            log(f"final video now {path.stat().st_size / 1048576:.1f} MB")
+            return path
+    tmp.replace(path)
+    log(f"WARNING: final video still {path.stat().st_size / 1048576:.1f} MB")
+    return path

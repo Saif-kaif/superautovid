@@ -295,10 +295,12 @@ def stock_clip(query, out, cfg, seed=0):
                 continue
             vids = h.get("videos") or {}
             files = [vids[k] for k in ("large", "medium", "small") if (vids.get(k) or {}).get("url")]
-            files = [f for f in files if f.get("height", 0) >= 640 or f.get("width", 0) >= 1280]
+            files = [f for f in files if max(f.get("height", 0), f.get("width", 0)) >= 1280]
             if not files:
                 continue
-            f = files[0]
+            # smallest file that is still sharp enough (skip 4K: slow to download and render)
+            f = min(files, key=lambda f: (max(f.get("height", 0), f.get("width", 0)) > 1920,
+                                          f.get("width", 0) * f.get("height", 0)))
             vertical = f.get("height", 0) > f.get("width", 0)
             cands.append((0 if vertical else 1, h, f))
         if cands:

@@ -1,0 +1,46 @@
+name: Telegram test
+
+# Sends one test message. If it fails, the red error on the run page says why
+# (for example "Unauthorized" = wrong bot token, "chat not found" = wrong chat id).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send a test message
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.error, urllib.parse, urllib.request
+          tok, chat = os.environ.get("TELEGRAM_BOT_TOKEN", ""), os.environ.get("TELEGRAM_CHAT_ID", "")
+          problems = []
+          if not tok: problems.append("TELEGRAM_BOT_TOKEN secret is empty or missing")
+          if not chat: problems.append("TELEGRAM_CHAT_ID secret is empty or missing")
+          if tok and tok != tok.strip(): problems.append("TELEGRAM_BOT_TOKEN has spaces or a new line at the start/end")
+          if chat and chat != chat.strip(): problems.append("TELEGRAM_CHAT_ID has spaces or a new line at the start/end")
+          t = tok.strip()
+          if t and not re.fullmatch(r"\d+:[A-Za-z0-9_-]{30,}", t):
+              problems.append("TELEGRAM_BOT_TOKEN does not look like 123456:ABC... (remove < > , 'bot' or any extra text)")
+          if chat and not re.fullmatch(r"-?\d+", chat.strip()):
+              problems.append("TELEGRAM_CHAT_ID must be only digits, like 7019791284")
+          if problems:
+              for p in problems: print("::error::" + p)
+              raise SystemExit(1)
+          data = urllib.parse.urlencode({"chat_id": chat.strip(), "text": "✅ SuperAutovid: Telegram connection works!"}).encode()
+          try:
+              urllib.request.urlopen(f"https://api.telegram.org/bot{t}/sendMessage", data, timeout=30)
+              print("Test message sent. Check Telegram.")
+          except urllib.error.HTTPError as e:
+              desc = json.loads(e.read().decode() or "{}").get("description", str(e))
+              hint = {"Unauthorized": "wrong TELEGRAM_BOT_TOKEN"}.get(desc, "")
+              if "chat not found" in desc: hint = "wrong TELEGRAM_CHAT_ID, or you never pressed START in your bot"
+              print(f"::error::Telegram said: {desc}. {hint}")
+              raise SystemExit(1)
+          PY
