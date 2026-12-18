@@ -34,7 +34,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Process Telegram commands and uploads
-        if: vars.TELEGRAM_POLLING_ENABLED == 'true' || inputs.enable_polling == true
+        if: vars.TELEGRAM_POLLING_ENABLED != 'false' || inputs.enable_polling == true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
