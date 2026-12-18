@@ -1,0 +1,120 @@
+language: bn
+
+series:
+  name: "YOUR CHANNEL NAME"   # <- change to your channel name
+  handle: "@your_handle"       # <- change to your YouTube handle
+  end_line1: "Video credits"
+  end_line2: "-Thank you for watching"
+  cta: "Follow the channel"
+  episode_start: 00
+
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  scene_padding: 0.35
+  end_card_seconds: 2.5
+  music: ""
+  music_volume: 0.08
+
+target_seconds: 75
+
+llm:
+  provider: gemini
+  model: gemini-3.8-flash
+  research: true
+  web_search_tool: web_search_20250305
+  max_search_uses: 6
+  # Free backups when Gemini fails (no web search: facts get marked unverified).
+  fallback: [groq, openrouter]
+  groq:
+    models: [openai/gpt-oss-120b, llama-3.3-70b-versatile]
+  openrouter:
+    models: [openrouter/free]
+
+images:
+  # pixabay / pexels = free real stock photos (need PIXABAY_API_KEY / PEXELS_API_KEY);
+  # a provider whose key is missing is skipped automatically
+  provider: [cloudflare, pixabay, pexels, pollinations]
+  pexels:
+    orientation: portrait
+  cloudflare:
+    model: "@cf/black-forest-labs/flux-1-schnell"
+    steps: 6
+    use_seed: false
+  pollinations:
+    model: flux
+    min_interval: 46
+  fal_model: fal-ai/flux/dev
+  openai_model: gpt-image-1
+  label_ai_visuals: true
+  label_text: "YOUR CHANNEL NAME"
+  style_suffix:
+    explainer: "flat vector illustration, dark navy night palette with warm orange accents, soft lamp lighting, clean shapes, no text, no letters, no logos, vertical 9:16 composition"
+    timeline3d: "photorealistic 3D render, cinematic natural lighting, soft clouds, detailed, vertical 9:16 composition, no text, no letters, no logos, no real people's faces"
+
+clips:
+  # Real stock video from Pixabay for picture scenes (needs PIXABAY_API_KEY). Falls back to pictures.
+  enabled: true
+  video_type: film
+  min_seconds: 4
+  max_seconds: 12
+
+i2v:
+  provider: none
+  fal_model: fal-ai/kling-video/v2.1/standard/image-to-video
+  seconds: 5
+
+tts:
+  # Voice order (female). Gemini reads the WHOLE narration in one call (free tier: ~10 calls a day),
+  # then Sarvam (free starting credits), ElevenLabs (if key), Edge (unlimited, a bit less natural).
+  provider: [gemini, sarvam, elevenlabs, edge]
+  gemini_one_call: true
+  sarvam_model: "bulbul:v3"
+  sarvam_language: bn-IN
+  sarvam_speakers: [ishita, shreya]
+  sarvam_pace: 1.0
+  gtts_lang: bn
+  edge_voice: bn-BD-NabanitaNeural
+  edge_rate: "+0%"
+  elevenlabs_voice_id: "j5PhP1QJv2DvlhRv3mEv"
+  # eleven_v4 supports Bengali. eleven_multilingual_v2 does NOT support bn.
+  elevenlabs_model: eleven_v4
+  # Premade fallback for free keys that cannot use a Voice Library voice.
+  elevenlabs_fallback_voice_id: "cgSgspJ2msm6clMCkdW9"
+  elevenlabs_output_format: mp3_44100_128
+  elevenlabs_stability: 0.45
+  elevenlabs_similarity_boost: 0.8
+  elevenlabs_style: 0.15
+
+voice:
+  fallback_to_gemini: false
+  gemini_voice_model: gemini-3.8-flash-tts
+  gemini_voice_name: Sulafat     # warm female voice; other female voices: Aoede, Leda, Kore
+  gemini_voice_style: "You are a friendly young Bangladeshi woman telling an interesting story to a friend. Speak natural Bangladeshi Bengali (Dhaka accent) with real emotion, curiosity and natural breathing pauses, smiling while you talk. Vary your pace like a real person. Never sound robotic, flat or like a news reader."
+
+metadata:
+  auto: true
+  title_max: 70
+  ai_note: "এই ভিডিও এআই দিয়ে তৈরি।"
+
+publish:
+  require_approval: true
+  youtube: true
+  facebook: false        # set true after FB_PAGE_ID / FB_PAGE_TOKEN are configured
+  instagram: false
+  privacy: private       # test first; change to public when everything works
+  mark_synthetic: true
+  extra_hashtags: ["#Shorts"]
+
+scripts:
+  enabled: true
+  max: 30
+  file: "scripts.json"
+  schedule: daily
+
+telegram:
+  max_script_length: 500
+  show_remaining: true
+  # The GitHub Actions workflow polls every 5 minutes (the minimum cron interval).
+  poll_minutes: 5
