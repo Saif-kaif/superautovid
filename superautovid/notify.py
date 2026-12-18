@@ -63,6 +63,45 @@ def telegram_message(text):
     return _send(token, chat, safe_text)
 
 
+def _post_video(token, chat, path, caption):
+    with open(path, "rb") as video_file:
+        r = requests.post(f"https://api.telegram.org/bot{token}/sendVideo",
+                          data={"chat_id": chat, "caption": caption, "supports_streaming": "true"},
+                          files={"video": (pathlib.Path(path).name, video_file, "video/mp4")},
+                          timeout=(30, 300))
+    r.raise_for_status()
+    return r.json().get("result", {})
+
+
+def _send_video_robust(token, chat, video, caption):
+    """Upload the review video; retry on network trouble, then fall back to a lighter 720p copy
+    (the 'upload' reply needs the file to be under Telegram's 20 MB bot download limit)."""
+    import time
+    from .util import run
+    size_mb = video.stat().st_size / 1048576
+    log(f"sending video to Telegram ({size_mb:.1f} MB)")
+    candidates = [video]
+    if size_mb > 15:
+        candidates.append(None)                       # build a light copy only if needed
+    last = None
+    for cand in candidates:
+        if cand is None:
+            cand = video.with_name("final_tg.mp4")
+            log("making a lighter 720p copy for Telegram")
+            run(["ffmpeg", "-y", "-v", "error", "-i", video, "-vf", "scale=720:-2", "-c:v", "libx264",
+                 "-preset", "veryfast", "-crf", "28", "-maxrate", "1500k", "-bufsize", "3000k",
+                 "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", cand])
+            log(f"light copy: {cand.stat().st_size / 1048576:.1f} MB")
+        for attempt in range(3):
+            try:
+                return _post_video(token, chat, cand, caption)
+            except (requests.exceptions.RequestException, OSError) as e:
+                last = e
+                log(f"Telegram video upload failed (try {attempt + 1}/3): {str(e)[:200]}")
+                time.sleep(10 * (attempt + 1))
+    raise RuntimeError(f"could not send the video to Telegram: {last}")
+
+
 def telegram(out_dir, text_extra="", remaining=None):
     token, chat = env("TELEGRAM_BOT_TOKEN", False), env("TELEGRAM_CHAT_ID", False)
     if not token or not chat:
@@ -75,14 +114,7 @@ def telegram(out_dir, text_extra="", remaining=None):
     caption += "বিকল্প হিসেবে reply করে নতুন ভিডিওও পাঠাতে পারেন।\n"
     caption += "অথবা /remaining লিখে বাকি স্ক্রিপ্ট দেখুন।"
     video = out_dir / "final.mp4"
-    with open(video, "rb") as video_file:
-        response = requests.post(
-            f"https://api.telegram.org/bot{token}/sendVideo",
-            data={"chat_id": chat, "caption": caption[:1024], "supports_streaming": "true"},
-            files={"video": video_file}, timeout=600,
-        )
-    response.raise_for_status()
-    message = response.json().get("result", {})
+    message = _send_video_robust(token, chat, video, caption[:1024])
     state = _state()
     state["pending"][str(message["message_id"])] = {
         "title": meta.get("title", ""),
