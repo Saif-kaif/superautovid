@@ -1,0 +1,429 @@
+"""Text-to-speech providers with word timings where the provider supports them."""
+import asyncio
+import base64
+import io
+import pathlib
+import re
+import time
+import wave
+
+import requests
+
+from .util import env, load_config, log, media_duration, run
+
+
+def _silent(text, out, cfg):
+    seconds = max(1.5, len(text.split()) * 0.42)
+    run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+         "-t", f"{seconds:.2f}", "-c:a", "libmp3lame", "-q:a", "6", out])
+    return out, media_duration(out), None
+
+
+def _edge(text, out, cfg):
+    import edge_tts
+
+    words = []
+
+    async def generate():
+        voice = cfg["tts"].get("edge_voice", "bn-BD-NabanitaNeural")
+        communicate = edge_tts.Communicate(
+            text, voice, rate=cfg["tts"].get("edge_rate", "+0%"), boundary="WordBoundary"
+        )
+        with open(out, "wb") as audio_file:
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_file.write(chunk["data"])
+                elif chunk["type"] == "WordBoundary":
+                    start = chunk["offset"] / 1e7
+                    words.append((chunk["text"], start, start + chunk["duration"] / 1e7))
+
+    asyncio.run(generate())
+    return out, media_duration(out), words or None
+
+
+# ElevenLabs only accepts `language_code` on its Turbo/Flash/v3/v4 models. Sending it
+# to eleven_multilingual_v2 is rejected, which is why the voice silently fell back to
+# Gemini before. Keep the payload model-aware.
+def _eleven_language_supported(model_id):
+    # v3/v4 and Turbo/Flash support `language_code`; multilingual_v2 does not, and it
+    # does not support Bengali at all. v3/v4 are the correct models for Bangla.
+    return any(model_id.startswith(prefix) for prefix in
+               ("eleven_turbo", "eleven_flash", "eleven_v3", "eleven_v4"))
+
+
+def _eleven(text, out, cfg):
+    tts = cfg["tts"]
+    voice_id = str(tts.get("elevenlabs_voice_id") or "").strip()
+    fallback_voice = str(tts.get("elevenlabs_fallback_voice_id") or "").strip()
+    if not voice_id and not fallback_voice:
+        raise RuntimeError("tts.elevenlabs_voice_id is not configured")
+    api_key = env("ELEVENLABS_API_KEY", False)
+    if not api_key:
+        raise RuntimeError("ELEVENLABS_API_KEY is not set")
+    model_id = tts.get("elevenlabs_model", "eleven_v4")
+    payload = {
+        "text": text,
+        "model_id": model_id,
+        "voice_settings": {
+            "stability": float(tts.get("elevenlabs_stability", 0.45)),
+            "similarity_boost": float(tts.get("elevenlabs_similarity_boost", 0.8)),
+            "style": float(tts.get("elevenlabs_style", 0.15)),
+            "use_speaker_boost": True,
+        },
+    }
+    if _eleven_language_supported(model_id):
+        payload["language_code"] = "bn"
+
+    # Free-tier keys cannot use Voice Library voices through the API. If the preferred
+    # voice is rejected, try the configured premade voice before falling back to Gemini.
+    voices = [v for i, v in enumerate([voice_id, fallback_voice])
+              if v and v not in [voice_id, fallback_voice][:i]]
+    last_error = ""
+    for vid in voices:
+        response = requests.post(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{vid}/with-timestamps",
+            params={"output_format": tts.get("elevenlabs_output_format", "mp3_44100_128")},
+            headers={"xi-api-key": api_key, "Accept": "application/json",
+                     "Content-Type": "application/json"},
+            json=payload,
+            timeout=300,
+        )
+        if response.status_code < 400:
+            voice_id = vid
+            break
+        last_error = f"ElevenLabs error {response.status_code}: {response.text[:500]}"
+        log(f"TTS: ElevenLabs voice {vid} rejected -> {last_error[:200]}")
+    else:
+        raise RuntimeError(last_error or "ElevenLabs returned no usable voice")
+    data = response.json()
+    audio_base64 = data.get("audio_base64")
+    if not audio_base64:
+        raise RuntimeError(f"ElevenLabs returned no audio: {str(data)[:400]}")
+    pathlib.Path(out).write_bytes(base64.b64decode(audio_base64))
+    alignment = data.get("alignment") or {}
+    words, current, start, end = [], "", None, None
+    for char, char_start, char_end in zip(
+        alignment.get("characters", []),
+        alignment.get("character_start_times_seconds", []),
+        alignment.get("character_end_times_seconds", []),
+    ):
+        if char.isspace():
+            if current:
+                words.append((current, start, end))
+            current, start = "", None
+            continue
+        if start is None:
+            start = char_start
+        current, end = current + char, char_end
+    if current:
+        words.append((current, start, end))
+    return out, media_duration(out), words or None
+
+
+def _gemini_wav(text, wav, cfg, style_extra=""):
+    """One Gemini TTS call -> 16-bit mono WAV. Free tier is about 10 calls a day, so callers keep calls few."""
+    voice = cfg.get("voice", {})
+    model = voice.get("gemini_voice_model", "gemini-2.5-flash-preview-tts")
+    api_key = env("GEMINI_API_KEY")
+    style = voice.get("gemini_voice_style",
+                      "Speak naturally in Bangladeshi Bengali with a warm, conversational tone.") + style_extra
+
+    def body(with_system):
+        b = {
+            "contents": [{"parts": [{"text": text if with_system else f"{style}\n\n{text}"}]}],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {
+                    "languageCode": voice.get("gemini_language", "bn-BD"),
+                    "voiceConfig": {"prebuiltVoiceConfig": {
+                        "voiceName": voice.get("gemini_voice_name", "Sulafat")}},
+                },
+            },
+        }
+        if with_system:
+            b["systemInstruction"] = {"parts": [{"text": style}]}
+        return b
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    response = requests.post(url, params={"key": api_key}, json=body(True), timeout=600)
+    if response.status_code == 400 and ("system" in response.text.lower() or "language" in response.text.lower()):
+        log("Gemini TTS: retrying with the style inside the text")
+        b = body(False)
+        if "language" in response.text.lower():
+            b["generationConfig"]["speechConfig"].pop("languageCode", None)
+        response = requests.post(url, params={"key": api_key}, json=b, timeout=600)
+    if response.status_code >= 400:
+        raise RuntimeError(f"Gemini TTS error {response.status_code}: {response.text[:400]}")
+    parts = response.json().get("candidates", [{}])[0].get("content", {}).get("parts", [])
+    inline = next((p.get("inlineData") for p in parts if p.get("inlineData")), None)
+    if not inline or not inline.get("data"):
+        raise RuntimeError("Gemini TTS returned no audio data")
+    pcm = base64.b64decode(inline["data"])
+    mime = inline.get("mimeType", "audio/L16;rate=24000")
+    rate = int(mime.split("rate=", 1)[1].split(";", 1)[0]) if "rate=" in mime else 24000
+    with wave.open(str(wav), "wb") as audio_file:
+        audio_file.setnchannels(1)
+        audio_file.setsampwidth(2)
+        audio_file.setframerate(rate)
+        audio_file.writeframes(pcm)
+    return wav
+
+
+def _gemini(text, out, cfg):
+    wav = pathlib.Path(out).with_suffix(".wav")
+    _gemini_wav(text, wav, cfg)
+    run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "3", out])
+    wav.unlink(missing_ok=True)
+    return out, media_duration(out), None
+
+
+# ---------------------------------------------------------------- whole narration in ONE Gemini call
+def _silences(path, noise_db=-35, min_len=0.22):
+    r = run(["ffmpeg", "-v", "info", "-i", path, "-af",
+             f"silencedetect=noise={noise_db}dB:d={min_len}", "-f", "null", "-"])
+    starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", r.stderr)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+    return list(zip(starts, ends))
+
+
+def _plan_cuts(silences, total, weights):
+    """Pick len(weights)-1 cut points: one pause near each expected scene boundary (by text length),
+    preferring longer pauses, always moving forward. Raises if the audio cannot be split sensibly."""
+    k = len(weights) - 1
+    if k == 0:
+        return []
+    inner = [(a, b) for a, b in silences if a > 0.3 and b < total - 0.3]
+    if len(inner) < k:
+        raise RuntimeError(f"only {len(inner)} pauses found for {k} scene breaks")
+    tot_w = float(sum(weights))
+    expected, acc = [], 0.0
+    for w in weights[:-1]:
+        acc += w
+        expected.append(total * acc / tot_w)
+    cuts, prev = [], 0.0
+    for j, e in enumerate(expected):
+        left = k - j - 1                                  # cuts still needed after this one
+        ok = [(a, b) for a, b in inner if (a + b) / 2 > prev + 0.5]
+        ok = ok[:len(ok) - left] if left else ok
+        if not ok:
+            raise RuntimeError("could not place every scene break")
+        a, b = max(ok, key=lambda s: (s[1] - s[0]) * 2.0 - abs((s[0] + s[1]) / 2 - e) / max(total, 1) * 12)
+        mid = (a + b) / 2
+        cuts.append(mid)
+        prev = mid
+        inner = [s for s in inner if (s[0] + s[1]) / 2 > mid]
+    bounds = [0.0] + cuts + [total]
+    for i, w in enumerate(weights):
+        seg, exp = bounds[i + 1] - bounds[i], total * w / tot_w
+        if seg < 0.6 or not (0.35 * exp <= seg <= 2.8 * exp):
+            raise RuntimeError(f"scene {i + 1} split looks wrong ({seg:.1f}s, expected about {exp:.1f}s)")
+    return cuts
+
+
+def synthesize_batch(texts, outs, cfg):
+    """All scene narrations in one Gemini TTS request (saves the tiny free daily quota), then the audio is
+    cut at the pauses between scenes. Returns [(path, duration, None)]; raises so the caller can fall back."""
+    work = pathlib.Path(outs[0]).parent
+    wav = work / "narration_full.wav"
+    script = "\n\n".join(t.strip() for t in texts)
+    _gemini_wav(script, wav, cfg, " Read each paragraph as one thought and leave a clear pause of about "
+                                 "one second between paragraphs.")
+    total = media_duration(wav)
+    weights = [max(len(t.strip()), 1) for t in texts]
+    cuts = None
+    for noise, ml in ((-35, 0.30), (-35, 0.22), (-30, 0.18), (-40, 0.15)):
+        try:
+            cuts = _plan_cuts(_silences(wav, noise, ml), total, weights)
+            break
+        except RuntimeError as e:
+            log(f"TTS batch split ({noise}dB, {ml}s): {e}")
+    if cuts is None:
+        raise RuntimeError("could not split the Gemini narration into scenes")
+    bounds = [0.0] + cuts + [total]
+    results = []
+    for i, out in enumerate(outs):
+        a, b = bounds[i], bounds[i + 1]
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", wav,
+             "-af", "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,"
+                    "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,areverse",
+             "-codec:a", "libmp3lame", "-q:a", "3", out])
+        results.append((str(out), media_duration(out), None))
+    log(f"TTS: Gemini narration split into {len(outs)} scenes ({total:.1f}s)")
+    return results
+
+
+# ---------------------------------------------------------------- Sarvam (natural Indian-language voices)
+def _sarvam(text, out, cfg):
+    """Sarvam AI Bulbul (free starting credits). Needs SARVAM_API_KEY."""
+    key = env("SARVAM_API_KEY")
+    t = cfg["tts"]
+    speakers = t.get("sarvam_speakers") or ["ishita", "shreya"]
+    lang_key = "language_code"
+    last = ""
+    for speaker in speakers:
+        for attempt in range(3):
+            payload = {"text": text[:2500], lang_key: t.get("sarvam_language", "bn-IN"), "speaker": speaker,
+                       "model": t.get("sarvam_model", "bulbul:v3"), "pace": float(t.get("sarvam_pace", 1.0)),
+                       "speech_sample_rate": 24000}
+            r = requests.post("https://api.sarvam.ai/text-to-speech", json=payload, timeout=180,
+                              headers={"api-subscription-key": key, "Content-Type": "application/json"})
+            if r.status_code in (400, 422) and "language_code" in r.text and attempt == 0:
+                lang_key = "target_language_code" if lang_key == "language_code" else "language_code"
+                continue
+            if r.status_code == 429 and attempt < 2:
+                time.sleep(10 * (attempt + 1))
+                continue
+            break
+        if r.status_code < 400:
+            break
+        last = f"Sarvam error {r.status_code}: {r.text[:300]}"
+        if r.status_code in (401, 402, 403):              # bad key / no credits: other speakers won't help
+            raise RuntimeError(last)
+        log(f"TTS: Sarvam speaker {speaker} failed -> {last[:150]}")
+    else:
+        raise RuntimeError(last or "Sarvam failed")
+    audios = r.json().get("audios") or []
+    if not audios:
+        raise RuntimeError("Sarvam returned no audio")
+    wav = pathlib.Path(out).with_suffix(".wav")
+    params, frames = None, []
+    for chunk in audios:
+        with wave.open(io.BytesIO(base64.b64decode(chunk)), "rb") as w:
+            params = params or w.getparams()
+            frames.append(w.readframes(w.getnframes()))
+    with wave.open(str(wav), "wb") as w:
+        w.setparams(params)
+        w.writeframes(b"".join(frames))
+    run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "3", out])
+    wav.unlink(missing_ok=True)
+    return out, media_duration(out), None
+
+
+def _gtts(text, out, cfg):
+    from gtts import gTTS
+
+    raw = str(out) + ".raw.mp3"
+    gTTS(text=text, lang=cfg["tts"].get("gtts_lang", "bn")).save(raw)
+    run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-filter:a", "atempo=1.08", out])
+    pathlib.Path(raw).unlink(missing_ok=True)
+    return out, media_duration(out), None
+
+
+_IMPLEMENTATIONS = {
+    "silent": _silent,
+    "edge": _edge,
+    "elevenlabs": _eleven,
+    "gemini": _gemini,
+    "sarvam": _sarvam,
+    "gtts": _gtts,
+}
+
+
+def synthesize(text, out, cfg, skip=()):
+    providers = cfg["tts"]["provider"]
+    providers = [providers] if isinstance(providers, str) else list(providers)
+    providers = [p for p in providers if p not in skip]
+    errors = []
+    for name in providers:
+        if name not in _IMPLEMENTATIONS:
+            raise SystemExit(f"unknown tts.provider {name}")
+        try:
+            log(f"TTS: trying {name}")
+            return _IMPLEMENTATIONS[name](text, str(out), cfg)
+        except (Exception, SystemExit) as exc:
+            log(f"TTS: {name} failed -> {str(exc)[:300]}")
+            errors.append(f"{name}: {exc}")
+    if cfg.get("voice", {}).get("fallback_to_gemini", False) and "gemini" not in providers and "gemini" not in skip:
+        try:
+            log("TTS: trying gemini fallback")
+            return _gemini(text, str(out), cfg)
+        except (Exception, SystemExit) as exc:
+            log(f"TTS: gemini fallback failed -> {str(exc)[:300]}")
+            errors.append(f"gemini: {exc}")
+    raise RuntimeError("all TTS providers failed:\n" + "\n".join(errors[-4:]))
+
+
+def voice_check(cfg=None, test=False):
+    """Print why ElevenLabs does/does not work: key, plan, model, voice, quota."""
+    cfg = cfg or load_config()
+    tts = cfg.get("tts", {})
+    ok = True
+    api_key = env("ELEVENLABS_API_KEY", False)
+    voice_id = str(tts.get("elevenlabs_voice_id") or "").strip()
+    fallback_id = str(tts.get("elevenlabs_fallback_voice_id") or "").strip()
+    model_id = tts.get("elevenlabs_model", "eleven_v4")
+    print(f"ElevenLabs model : {model_id}")
+    print(f"Configured voice : {voice_id or '(missing in config.yaml)'}")
+    print(f"Fallback voice   : {fallback_id or '(none)'}")
+    if not api_key:
+        print("API key          : MISSING (set ELEVENLABS_API_KEY)")
+        return False
+    print("API key          : present")
+    headers = {"xi-api-key": api_key}
+    try:
+        user = requests.get("https://api.elevenlabs.io/v1/user", headers=headers, timeout=60)
+        if user.status_code >= 400:
+            print(f"Account check    : FAILED {user.status_code} {user.text[:300]}")
+            return False
+        info = user.json()
+        sub = info.get("subscription") or {}
+        print(f"Plan             : {sub.get('tier', 'unknown')}")
+        print(f"Characters       : {sub.get('character_count', '?')}/{sub.get('character_limit', '?')}")
+    except Exception as exc:
+        print(f"Account check    : FAILED {exc}")
+        return False
+
+    try:
+        models = requests.get("https://api.elevenlabs.io/v1/models", headers=headers, timeout=60)
+        models.raise_for_status()
+        model_ids = {m.get("model_id") for m in models.json()}
+        if model_id in model_ids:
+            print("Model check      : OK")
+        else:
+            ok = False
+            print("Model check      : NOT AVAILABLE to this key")
+            print(f"                   Available: {', '.join(sorted(m for m in model_ids if m))[:400]}")
+    except Exception as exc:
+        print(f"Model check      : FAILED {exc}")
+
+    if "multilingual_v2" in model_id:
+        ok = False
+        print("Language check   : eleven_multilingual_v2 does NOT support Bengali.")
+        print("                   Set tts.elevenlabs_model to eleven_v4 (or eleven_v3).")
+
+    try:
+        voices = requests.get("https://api.elevenlabs.io/v1/voices", headers=headers, timeout=60)
+        voices.raise_for_status()
+        ids = {v.get("voice_id") for v in voices.json().get("voices", [])}
+        available = []
+        for label, vid in (("primary", voice_id), ("fallback", fallback_id)):
+            if not vid:
+                continue
+            if vid in ids:
+                print(f"Voice check      : {label} voice OK")
+                available.append(vid)
+            else:
+                print(f"Voice check      : {label} voice NOT AVAILABLE to this key ({vid})")
+        if not available:
+            ok = False
+            print("                   Copy a voice ID from Voices -> My Voices. Voice Library")
+            print("                   voices are NOT usable through the API on the free tier.")
+    except Exception as exc:
+        print(f"Voice check      : FAILED {exc}")
+        return False
+
+    if test and ok:
+        import tempfile
+        sample = pathlib.Path(tempfile.gettempdir()) / "superautovid-voicecheck.mp3"
+        try:
+            print("Synthesis test   : generating a short Bangla sample...")
+            _, duration, _ = _eleven("হ্যালো, এটি একটি ছোট ভয়েস পরীক্ষা।", sample, cfg)
+            print(f"Synthesis test   : OK ({duration:.1f}s audio)")
+        except (Exception, SystemExit) as exc:
+            ok = False
+            print(f"Synthesis test   : FAILED {str(exc)[:400]}")
+        finally:
+            sample.unlink(missing_ok=True)
+
+    print("Result           : " + ("READY" if ok else "NOT READY"))
+    return ok
