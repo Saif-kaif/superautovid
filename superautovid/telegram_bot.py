@@ -309,6 +309,9 @@ def poll(config_path=None, watch=False):
             message = update.get("message")
             if not message:
                 continue
+            if message.get("date", 0) <= state.get("ignore_before", 0):
+                log(f"skipping old Telegram update {update['update_id']} (already handled)")
+                continue
             try:
                 _handle_message(message, token, cfg, state)
             except (Exception, SystemExit) as exc:
