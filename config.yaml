@@ -1,8 +1,8 @@
 language: bn
 
 series:
-  name: "YOUR CHANNEL NAME"   # <- change to your channel name
-  handle: "@your_handle"       # <- change to your YouTube handle
+  name: "Circle of CSE"
+  handle: "@cse_2026"
   end_line1: "Video credits"
   end_line2: "-Thank you for watching"
   cta: "Follow the channel"
@@ -48,7 +48,7 @@ images:
   fal_model: fal-ai/flux/dev
   openai_model: gpt-image-1
   label_ai_visuals: true
-  label_text: "YOUR CHANNEL NAME"
+  label_text: "Circle of CSE"
   style_suffix:
     explainer: "flat vector illustration, dark navy night palette with warm orange accents, soft lamp lighting, clean shapes, no text, no letters, no logos, vertical 9:16 composition"
     timeline3d: "photorealistic 3D render, cinematic natural lighting, soft clouds, detailed, vertical 9:16 composition, no text, no letters, no logos, no real people's faces"
