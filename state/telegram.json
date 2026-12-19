@@ -1,5 +1,5 @@
 {
-  "offset": 774655723,
+  "offset": 774655726,
   "pending": {
     "46": {
       "title": "ইন্টারনেট কীভাবে কাজ করে? সমুদ্রের নিচে তারের গোপন রহস্য",
@@ -62,30 +62,17 @@
       "topic": "ইন্টারনেট কীভাবে কাজ করে",
       "dir": "/home/runner/work/superautovid/superautovid/out/manual-2026-12-19-0448",
       "video_file_id": "BAACAgUAAxkDAAM0ayYOxtwNIJs_gNyABdhUcWYfcTwAAuklAAJfejFV9QggKQONZT09BA"
-    },
-    "57": {
-      "title": "ক্যাশ মেমরি কীভাবে কম্পিউটারকে দ্রুত করে? সহজ ব্যাখ্যা",
-      "description": "পড়ার টেবিলের সহজ উদাহরণ দিয়ে জানুন প্রসেসরের ক্যাশ মেমরি কীভাবে কাজ করে। র‍্যাম এবং ক্যাশ মেমরির গতির পার্থক্য ও ক্যাশ হিট-মিস সম্পর্কে জেনে নিন এই ভিডিওতে।\n\n#CacheMemory #ComputerScience #BanglaTech #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- Britannica Cache Memory https://www.britannica.com/technology/cache-memory\n- GeeksforGeeks Cache Memory in Computer Organization https://www.geeksforgeeks.org/cache-memory-in-computer-organization/\n- Intel 486 Microprocessor History https://www.intel.com/content/www/us/en/history/museum-story-of-intel-486-microprocessor.html\n- AnandTech CPU Cache Review https://www.anandtech.com/show/8223/intel-core-i7-5960x-haswell-e-cpu-review/3\n- GeeksforGeeks Difference Between SRAM and DRAM https://www.geeksforgeeks.org/difference-between-sram-and-dram/",
-      "tags": [
-        "ক্যাশ মেমরি",
-        "cache memory explained",
-        "cpu cache bangla",
-        "কম্পিউটার প্রসেসর",
-        "ram vs cache",
-        "cache hit and miss",
-        "how cpu cache works",
-        "l1 l2 l3 cache",
-        "computer basics bangla",
-        "টেক জ্ঞান"
-      ],
-      "topic": "ক্যাশ (cache) কী এবং কেন কম্পিউটার দ্রুত হয়: বইয়ের টেবিলের উদাহরণ",
-      "dir": "/home/runner/work/superautovid/superautovid/out/2026-12-19-ক্যাশ-cache-কী-এবং-কেন-কম্পিউটার-দ্রুত-হ",
-      "video_file_id": "BAACAgUAAxkDAAM5ayZXlfAE7JyGi5iEDgtK3MsDyLIAAmkiAAJfejlV2eewxfXCqWY9BA"
     }
   },
   "uploaded": {
     "BAACAgUAAxkDAAMOayWrrJP0_q99Xx5itlg8z1A5RZIAAtclAAKZHihVBNXHuDjiELI9BA": {
       "youtube": "https://youtube.com/shorts/2zwI93pnLGQ"
+    },
+    "AgADaSIAAl96OVU": {
+      "youtube": "https://youtube.com/shorts/97FolcUnzEk"
+    },
+    "f43c6b94cab5eb83d37b25185c1c3d6f7f4daafce841035ecb28ab045fec5452": {
+      "youtube": "https://youtube.com/shorts/97FolcUnzEk"
     }
   },
   "ignore_before": 1797632388
