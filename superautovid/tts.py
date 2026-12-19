@@ -189,36 +189,69 @@ def _silences(path, noise_db=-35, min_len=0.22):
 
 
 def _plan_cuts(silences, total, weights):
-    """Pick len(weights)-1 cut points: one pause near each expected scene boundary (by text length),
-    preferring longer pauses, always moving forward. Raises if the audio cannot be split sensibly."""
+    """Choose len(weights)-1 cut points among the pauses so that every scene's audio length matches its
+    text length as well as possible (global dynamic programming), preferring longer pauses.
+    Raises if no sensible split exists, so the caller can fall back to per-scene voices."""
+    import math
     k = len(weights) - 1
     if k == 0:
         return []
-    inner = [(a, b) for a, b in silences if a > 0.3 and b < total - 0.3]
-    if len(inner) < k:
-        raise RuntimeError(f"only {len(inner)} pauses found for {k} scene breaks")
+    cands = [((a + b) / 2, b - a) for a, b in silences if a > 0.3 and b < total - 0.3]
+    if len(cands) < k:
+        raise RuntimeError(f"only {len(cands)} pauses found for {k} scene breaks")
     tot_w = float(sum(weights))
-    expected, acc = [], 0.0
-    for w in weights[:-1]:
-        acc += w
-        expected.append(total * acc / tot_w)
-    cuts, prev = [], 0.0
-    for j, e in enumerate(expected):
-        left = k - j - 1                                  # cuts still needed after this one
-        ok = [(a, b) for a, b in inner if (a + b) / 2 > prev + 0.5]
-        ok = ok[:len(ok) - left] if left else ok
-        if not ok:
-            raise RuntimeError("could not place every scene break")
-        a, b = max(ok, key=lambda s: (s[1] - s[0]) * 2.0 - abs((s[0] + s[1]) / 2 - e) / max(total, 1) * 12)
-        mid = (a + b) / 2
-        cuts.append(mid)
-        prev = mid
-        inner = [s for s in inner if (s[0] + s[1]) / 2 > mid]
+    exp = [total * w / tot_w for w in weights]
+    n = len(cands)
+    INF = float("inf")
+
+    def seg_cost(seg, e):
+        if seg < 0.5:
+            return INF
+        return math.log(seg / e) ** 2
+
+    BONUS = 6                                         # reward per second of pause used as a cut
+    # dp[j][c]: best cost with scene j ending at candidate c (scenes 0..j placed)
+    dp = [[INF] * n for _ in range(k)]
+    back = [[-1] * n for _ in range(k)]
+    for c in range(n):
+        dp[0][c] = seg_cost(cands[c][0], exp[0]) - BONUS * cands[c][1]
+    for j in range(1, k):
+        for c in range(j, n):
+            best, arg = INF, -1
+            for p in range(j - 1, c):
+                if dp[j - 1][p] == INF:
+                    continue
+                v = dp[j - 1][p] + seg_cost(cands[c][0] - cands[p][0], exp[j])
+                if v < best:
+                    best, arg = v, p
+            if arg >= 0:
+                dp[j][c] = best - BONUS * cands[c][1]
+                back[j][c] = arg
+    best, last = INF, -1
+    for c in range(n):
+        if dp[k - 1][c] < INF:
+            v = dp[k - 1][c] + seg_cost(total - cands[c][0], exp[k])
+            if v < best:
+                best, last = v, c
+    if last < 0:
+        raise RuntimeError("could not place every scene break")
+    idx = [last]
+    for j in range(k - 1, 0, -1):
+        idx.append(back[j][idx[-1]])
+    chosen = list(reversed(idx))
+    cuts = [cands[i][0] for i in chosen]
+    # confidence check: real scene breaks should be among the longest pauses; if many short pauses had
+    # to be used, the split is a guess, so refuse it (the caller then uses per-scene voices instead)
+    unchosen = [cands[i][1] for i in range(n) if i not in set(chosen)]
+    shortest_cut = min(cands[i][1] for i in chosen)
+    if unchosen and shortest_cut < 1.03 * max(unchosen):
+        raise RuntimeError(f"scene pauses are not clearly longer than other pauses "
+                           f"({shortest_cut:.2f}s vs {max(unchosen):.2f}s); split not reliable")
     bounds = [0.0] + cuts + [total]
-    for i, w in enumerate(weights):
-        seg, exp = bounds[i + 1] - bounds[i], total * w / tot_w
-        if seg < 0.6 or not (0.4 * exp <= seg <= (1.9 if i == 0 else 2.4) * exp):
-            raise RuntimeError(f"scene {i + 1} split looks wrong ({seg:.1f}s, expected about {exp:.1f}s)")
+    for i, e in enumerate(exp):
+        seg = bounds[i + 1] - bounds[i]
+        if seg < 0.6 or not (0.4 * e <= seg <= (1.9 if i == 0 else 2.4) * e):
+            raise RuntimeError(f"scene {i + 1} split looks wrong ({seg:.1f}s, expected about {e:.1f}s)")
     return cuts
 
 
@@ -227,12 +260,15 @@ def synthesize_batch(texts, outs, cfg):
     cut at the pauses between scenes. Returns [(path, duration, None)]; raises so the caller can fall back."""
     work = pathlib.Path(outs[0]).parent
     wav = work / "narration_full.wav"
-    script = "\n\n".join(t.strip() for t in texts)
+    def _end(t):
+        t = t.strip()
+        return t if t.endswith(("…", "...")) else t.rstrip("।.!?,") + ("।…" if not t.endswith(("?", "!")) else t[-1] + "…")
+    script = "\n\n".join(_end(t) for t in texts)
     _gemini_wav(script, wav, cfg)          # paragraph breaks alone give the pauses used for splitting
     total = media_duration(wav)
     weights = [max(len(t.strip()), 1) for t in texts]
     cuts = None
-    for noise, ml in ((-35, 0.30), (-35, 0.22), (-30, 0.18), (-40, 0.15)):
+    for noise, ml in ((-35, 0.12), (-30, 0.10), (-40, 0.12), (-28, 0.08)):
         try:
             cuts = _plan_cuts(_silences(wav, noise, ml), total, weights)
             break
