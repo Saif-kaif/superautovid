@@ -54,6 +54,27 @@
       "description": "🎙 কণ্ঠ: sarvam",
       "tags": [],
       "topic": "ইন্টারনেট আসলে কীভাবে কাজ করে? জানুন আসল প্রযুক্তি"
+    },
+    "71": {
+      "title": "API কী এবং কীভাবে কাজ করে? সহজ রেস্টুরেন্ট উদাহরণ",
+      "description": "রেস্টুরেন্টের ওয়েটারের সহজ উদাহরণের মাধ্যমে শিখুন API বা অ্যাপ্লিকেশন প্রোগ্রামিং ইন্টারফেস কীভাবে কাজ করে। ক্লায়েন্ট, সার্ভার এবং মোবাইল অ্যাপের মধ্যে ডেটা আদান-প্রদানের নিয়ম জানুন। টেকনিক্যাল জটিলতা ছাড়া প্রোগ্রামিংয়ের মূল ধারণা পরিষ্কার করে নিন এই ভিডিওতে।\n\n#API #ProgrammingBangla #TechExplainer #WebDevelopment #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- Red Hat: What are APIs? https://www.redhat.com/en/topics/api/what-are-application-programming-interfaces\n- AWS: What is an API? https://aws.amazon.com/what-is/api/\n- FreeCodeCamp: What is an API in English Please https://www.freecodecamp.org/news/what-is-an-api-in-english-please-b880a3214a82/\n- MuleSoft: What is an API https://www.mulesoft.com/resources/api/what-is-an-api",
+      "tags": [
+        "what is api in bengali",
+        "api explained",
+        "API ki",
+        "programming basics bangla",
+        "api bangla tutorial",
+        "software development",
+        "web development bangla",
+        "json format",
+        "client server architecture",
+        "tech education bangla",
+        "api kivabe kaj kore",
+        "coding for beginners"
+      ],
+      "topic": "API কী: রেস্টুরেন্টের ওয়েটারের উদাহরণ",
+      "dir": "/home/runner/work/superautovid/superautovid/out/manual-2026-12-19-1059",
+      "video_file_id": "BAACAgUAAxkDAANHayZl9TluELq8OPu3aoIzTPH6tCwAAoUiAAJfejlVrYpBNn7LMeE9BA"
     }
   },
   "uploaded": {
