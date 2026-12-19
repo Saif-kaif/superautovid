@@ -1,5 +1,5 @@
 {
-  "offset": 774655726,
+  "offset": 774655729,
   "pending": {
     "46": {
       "title": "ইন্টারনেট কীভাবে কাজ করে? সমুদ্রের নিচে তারের গোপন রহস্য",
@@ -43,25 +43,17 @@
       "dir": "/home/runner/work/superautovid/superautovid/out/manual-2026-12-19-0436",
       "video_file_id": "BAACAgUAAxkDAAMxayYLjiwfnDbM7_FyxvnPw8aKe7cAAtIlAAJfejFV_C_69abf0GM9BA"
     },
+    "57": {
+      "title": "ক্যাশ মেমরি কীভাবে কম্পিউটারকে দ্রুত করে? সহজ ব্যাখ্যা",
+      "description": "🎙 কণ্ঠ: sarvam",
+      "tags": [],
+      "topic": "ক্যাশ মেমরি কীভাবে কম্পিউটারকে দ্রুত করে? সহজ ব্যাখ্যা"
+    },
     "52": {
       "title": "ইন্টারনেট আসলে কীভাবে কাজ করে? জানুন আসল প্রযুক্তি",
-      "description": "সমুদ্রের তলদেশের সাবমেরিন কেবল থেকে শুরু করে ডিএনএস এবং ডেটা প্যাকেট কীভাবে আপনার ফোনে তথ্য পৌঁছে দেয়, তা সহজ বাংলায় জানুন। ইন্টারনেট সংযোগের নেপথ্যের পুরো ব্যবস্থাটি এক নজরে বুঝে নিন।\n\n#Internet #Technology #ScienceBangla #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- Submarine Cable Map https://www.submarinecablemap.com/\n- Cloudflare - What is a Packet https://www.cloudflare.com/learning/network-layer/what-is-a-packet/\n- Cloudflare - What is DNS https://www.cloudflare.com/learning/dns/what-is-dns/\n- FCC - IPv6 Overview https://www.fcc.gov/general/ipv6\n- Cisco - What is a Router https://www.cisco.com/c/en/us/solutions/small-business/resource-center/networking/what-is-a-router.html",
-      "tags": [
-        "how internet works",
-        "ইন্টারনেট কীভাবে কাজ করে",
-        "submarine cable",
-        "optical fiber bengali",
-        "data packet",
-        "what is dns bengali",
-        "ip address bangla",
-        "tech explainer bangla",
-        "internet technology",
-        "bangla science facts",
-        "আইপি অ্যাড্রেস"
-      ],
-      "topic": "ইন্টারনেট কীভাবে কাজ করে",
-      "dir": "/home/runner/work/superautovid/superautovid/out/manual-2026-12-19-0448",
-      "video_file_id": "BAACAgUAAxkDAAM0ayYOxtwNIJs_gNyABdhUcWYfcTwAAuklAAJfejFV9QggKQONZT09BA"
+      "description": "🎙 কণ্ঠ: sarvam",
+      "tags": [],
+      "topic": "ইন্টারনেট আসলে কীভাবে কাজ করে? জানুন আসল প্রযুক্তি"
     }
   },
   "uploaded": {
@@ -73,6 +65,12 @@
     },
     "f43c6b94cab5eb83d37b25185c1c3d6f7f4daafce841035ecb28ab045fec5452": {
       "youtube": "https://youtube.com/shorts/97FolcUnzEk"
+    },
+    "AgAD6SUAAl96MVU": {
+      "youtube": "https://youtube.com/shorts/YeMlpTS0Bzw"
+    },
+    "fea1b4195aa5d7999610bec6326a2fc0459ac5a265e42910d5fc85b31953faca": {
+      "youtube": "https://youtube.com/shorts/YeMlpTS0Bzw"
     }
   },
   "ignore_before": 1797632388
