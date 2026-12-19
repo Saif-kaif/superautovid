@@ -255,6 +255,112 @@ def _plan_cuts(silences, total, weights):
     return cuts
 
 
+_BN_CHARS = re.compile(r"[\u0980-\u09FFA-Za-z0-9]")
+
+
+def _nchars(text):
+    return len(_BN_CHARS.findall(text or ""))
+
+
+def _groq_words(wav):
+    """Word timings of the narration from Groq's free Whisper (speech -> text with timestamps).
+    Returns [(start, end, n_letters)]. Needs GROQ_API_KEY."""
+    key = env("GROQ_API_KEY")
+    mp3 = pathlib.Path(wav).with_suffix(".asr.mp3")
+    run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-ac", "1", "-ar", "16000", "-b:a", "48k", mp3])
+    with open(mp3, "rb") as f:
+        r = requests.post("https://api.groq.com/openai/v1/audio/transcriptions",
+                          headers={"Authorization": "Bearer " + key},
+                          data=[("model", "whisper-large-v3"), ("language", "bn"),
+                                ("response_format", "verbose_json"),
+                                ("timestamp_granularities[]", "word"),
+                                ("timestamp_granularities[]", "segment")],
+                          files={"file": ("narration.mp3", f, "audio/mpeg")}, timeout=(30, 300))
+    mp3.unlink(missing_ok=True)
+    if r.status_code >= 400:
+        raise RuntimeError(f"Groq Whisper error {r.status_code}: {r.text[:200]}")
+    j = r.json()
+    words = [(float(w["start"]), float(w["end"]), w.get("word", ""))
+             for w in (j.get("words") or []) if _nchars(w.get("word", ""))]
+    if len(words) < 5:                       # no word timings: spread each segment's letters over its time
+        for seg in j.get("segments") or []:
+            parts = [x for x in str(seg.get("text", "")).split() if _nchars(x)]
+            a, b = float(seg["start"]), float(seg["end"])
+            tot = sum(_nchars(x) for x in parts) or 1
+            t = a
+            for x in parts:
+                d = (b - a) * _nchars(x) / tot
+                words.append((t, t + d, x))
+                t += d
+    if len(words) < 5:
+        raise RuntimeError("Whisper returned no usable timings")
+    return words
+
+
+def _asr_cuts(words, silences, total, texts):
+    """Scene boundaries from what was actually spoken: the Whisper transcript is aligned letter by letter
+    to the script (spelling may differ a little), the end of each scene's last letter gives the time,
+    and the cut is snapped to the nearest pause."""
+    import difflib
+    r_chars, r_times = [], []
+    for a, b, w in words:
+        letters = _BN_CHARS.findall(w)
+        for i, ch in enumerate(letters):
+            r_chars.append(ch)
+            r_times.append((a + (b - a) * i / len(letters), a + (b - a) * (i + 1) / len(letters)))
+    s_chars, ends = [], []
+    for t in texts:
+        s_chars += _BN_CHARS.findall(t)
+        ends.append(len(s_chars))              # script index just after each scene
+    if len(r_chars) < 0.5 * len(s_chars):
+        raise RuntimeError("transcript much shorter than the script")
+    sm = difflib.SequenceMatcher(None, s_chars, r_chars, autojunk=False)
+    pairs = [(blk.a + k, blk.b + k) for blk in sm.get_matching_blocks() for k in range(blk.size)]
+    if len(pairs) < 0.4 * len(s_chars):
+        raise RuntimeError(f"transcript matches the script poorly ({len(pairs)}/{len(s_chars)} letters)")
+    import bisect
+    s_idx = [p[0] for p in pairs]
+
+    def time_after(si):
+        """time when script letter si-1 has been spoken (end of that letter)."""
+        k = bisect.bisect_left(s_idx, si) - 1        # last matched letter before the boundary
+        k2 = k + 1                                   # first matched letter after it
+        t_end = r_times[pairs[k][1]][1] if k >= 0 else 0.0
+        t_next = r_times[pairs[k2][1]][0] if k2 < len(pairs) else total
+        left = (si - 1 - pairs[k][0]) if k >= 0 else si
+        right = (pairs[k2][0] - si) if k2 < len(pairs) else 0
+        if left > 6 or right > 6:                    # boundary inside an unmatched stretch: interpolate
+            s0 = pairs[k][0] if k >= 0 else 0
+            s1 = pairs[k2][0] if k2 < len(pairs) else len(s_chars)
+            return t_end + (t_next - t_end) * (si - s0) / max(s1 - s0, 1), False
+        return (t_end + t_next) / 2, left <= 2 and right <= 2
+
+    pauses = [((a + b) / 2, b - a) for a, b in silences]
+    cuts, prev = [], 0.0
+    for e in ends[:-1]:
+        t, sure = time_after(e)
+        if sure:            # both neighbouring letters matched: the nearest pause is the scene break
+            near = [(m, d) for m, d in pauses if abs(m - t) <= 0.35 and m > prev + 0.5]
+            pick = min(near, key=lambda x: abs(x[0] - t)) if near else None
+        else:               # less certain: prefer a clear (long) pause close by
+            near = [(m, d) for m, d in pauses if abs(m - t) <= 0.7 and m > prev + 0.5]
+            pick = max(near, key=lambda x: x[1] - 0.25 * abs(x[0] - t)) if near else None
+        if pick:
+            t = pick[0]
+        if t <= prev + 0.5:
+            raise RuntimeError("scene break order broken")
+        cuts.append(t)
+        prev = t
+    weights = [max(_nchars(t), 1) for t in texts]
+    tot = float(sum(weights))
+    bounds = [0.0] + cuts + [total]
+    for i, n in enumerate(weights):
+        seg, e = bounds[i + 1] - bounds[i], total * n / tot
+        if seg < 0.6 or not (0.4 * e <= seg <= (2.0 if i == 0 else 2.4) * e):
+            raise RuntimeError(f"scene {i + 1} split looks wrong ({seg:.1f}s, expected about {e:.1f}s)")
+    return cuts
+
+
 def synthesize_batch(texts, outs, cfg):
     """All scene narrations in one Gemini TTS request (saves the tiny free daily quota), then the audio is
     cut at the pauses between scenes. Returns [(path, duration, None)]; raises so the caller can fall back."""
@@ -268,7 +374,12 @@ def synthesize_batch(texts, outs, cfg):
     total = media_duration(wav)
     weights = [max(len(t.strip()), 1) for t in texts]
     cuts = None
-    for noise, ml in ((-35, 0.12), (-30, 0.10), (-40, 0.12), (-28, 0.08)):
+    try:                                   # 1st choice: real word timings from Whisper
+        cuts = _asr_cuts(_groq_words(wav), _silences(wav, -35, 0.08), total, texts)
+        log("TTS batch split: using Whisper word timings")
+    except (Exception, SystemExit) as e:
+        log(f"TTS batch split with Whisper failed: {str(e)[:160]}")
+    for noise, ml in (() if cuts else ((-35, 0.12), (-30, 0.10), (-40, 0.12), (-28, 0.08))):
         try:
             cuts = _plan_cuts(_silences(wav, noise, ml), total, weights)
             break
