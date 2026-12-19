@@ -134,8 +134,9 @@ def _gemini_wav(text, wav, cfg, style_extra=""):
     def body(with_lang=True):
         # Gemini TTS models do not accept a system/developer instruction, so the speaking style is
         # given as a short spoken-style direction at the top of the text itself.
-        prompt = (f"{style}\nRead the following Bengali text aloud exactly as written, "
-                  f"in that style:\n\n{text}")
+        # Only the Bengali narration is sent. Any instruction text (English or not) risks being read
+        # aloud by the TTS model, which happened once ("You are a friendly..." at the video start).
+        prompt = text
         b = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
@@ -216,7 +217,7 @@ def _plan_cuts(silences, total, weights):
     bounds = [0.0] + cuts + [total]
     for i, w in enumerate(weights):
         seg, exp = bounds[i + 1] - bounds[i], total * w / tot_w
-        if seg < 0.6 or not (0.35 * exp <= seg <= 2.8 * exp):
+        if seg < 0.6 or not (0.4 * exp <= seg <= (1.9 if i == 0 else 2.4) * exp):
             raise RuntimeError(f"scene {i + 1} split looks wrong ({seg:.1f}s, expected about {exp:.1f}s)")
     return cuts
 
@@ -227,8 +228,7 @@ def synthesize_batch(texts, outs, cfg):
     work = pathlib.Path(outs[0]).parent
     wav = work / "narration_full.wav"
     script = "\n\n".join(t.strip() for t in texts)
-    _gemini_wav(script, wav, cfg, " Read each paragraph as one thought and leave a clear pause of about "
-                                 "one second between paragraphs.")
+    _gemini_wav(script, wav, cfg)          # paragraph breaks alone give the pauses used for splitting
     total = media_duration(wav)
     weights = [max(len(t.strip()), 1) for t in texts]
     cuts = None

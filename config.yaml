@@ -91,6 +91,7 @@ voice:
   fallback_to_gemini: false
   gemini_voice_model: gemini-3.8-flash-tts
   gemini_voice_name: Sulafat     # warm female voice; other female voices: Aoede, Leda, Kore
+  # gemini_voice_style is no longer sent to the TTS model (it was read aloud); kept only for reference
   gemini_voice_style: "You are a friendly young Bangladeshi woman telling an interesting story to a friend. Speak natural Bangladeshi Bengali (Dhaka accent) with real emotion, curiosity and natural breathing pauses, smiling while you talk. Vary your pace like a real person. Never sound robotic, flat or like a news reader."
 
 metadata:
