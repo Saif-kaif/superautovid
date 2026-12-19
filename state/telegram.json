@@ -1,6 +1,28 @@
 {
   "offset": 774655722,
-  "pending": {},
+  "pending": {
+    "46": {
+      "title": "ইন্টারনেট কীভাবে কাজ করে? সমুদ্রের নিচে তারের গোপন রহস্য",
+      "description": "সমুদ্রের তলদেশ দিয়ে ডেটা প্যাকেট আদান-প্রদানের মাধ্যমে ইন্টারনেট কীভাবে আপনার স্ক্রিনে তথ্য পৌঁছে দেয় তা জানুন। ফাইবার অপটিক ক্যাবল এবং ডিএনএস সার্ভারের ভূমিকা এই ভিডিওতে ব্যাখ্যা করা হয়েছে।\n\n#Internet #Technology #ScienceBengali #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- NOAA Deep Dive into Submarine Cables https://www.noaa.gov/stories/deep-dive-into-submarine-telecommunications-cables\n- FOA Fiber Optic Basics https://www.thefoa.org/tech/ref/basic/fiber.html\n- Britannica Packet Switching https://www.britannica.com/technology/packet-switching\n- RFC 882 Domain Names https://datatracker.ietf.org/doc/html/rfc882\n- RFC 793 TCP https://datatracker.ietf.org/doc/html/rfc793\n- RFC 8446 TLS 1.3 https://datatracker.ietf.org/doc/html/rfc8446",
+      "tags": [
+        "How internet works",
+        "ইন্টারনেট কি",
+        "Submarine cables",
+        "DNS explained",
+        "Bengali science video",
+        "ফাইবার অপটিক",
+        "Data packets",
+        "Computer networks",
+        "সমুদ্রের নিচে ইন্টারনেট",
+        "Technological facts",
+        "Internet protocol",
+        "Bengali educational short"
+      ],
+      "topic": "How the internet works.",
+      "dir": "/home/runner/work/superautovid/superautovid/out/2026-12-19-how-the-internet-works",
+      "video_file_id": "BAACAgUAAxkDAAMuayYI0IOVw9KstQqjvGuZk8Gp7iAAAsAlAAJfejFV-UQsBJ0s3Xw9BA"
+    }
+  },
   "uploaded": {
     "BAACAgUAAxkDAAMOayWrrJP0_q99Xx5itlg8z1A5RZIAAtclAAKZHihVBNXHuDjiELI9BA": {
       "youtube": "https://youtube.com/shorts/2zwI93pnLGQ"
