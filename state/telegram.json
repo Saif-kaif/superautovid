@@ -1,5 +1,5 @@
 {
-  "offset": 774655729,
+  "offset": 774655731,
   "pending": {
     "46": {
       "title": "ইন্টারনেট কীভাবে কাজ করে? সমুদ্রের নিচে তারের গোপন রহস্য",
@@ -54,47 +54,6 @@
       "description": "🎙 কণ্ঠ: sarvam",
       "tags": [],
       "topic": "ইন্টারনেট আসলে কীভাবে কাজ করে? জানুন আসল প্রযুক্তি"
-    },
-    "71": {
-      "title": "API কী এবং কীভাবে কাজ করে? সহজ রেস্টুরেন্ট উদাহরণ",
-      "description": "রেস্টুরেন্টের ওয়েটারের সহজ উদাহরণের মাধ্যমে শিখুন API বা অ্যাপ্লিকেশন প্রোগ্রামিং ইন্টারফেস কীভাবে কাজ করে। ক্লায়েন্ট, সার্ভার এবং মোবাইল অ্যাপের মধ্যে ডেটা আদান-প্রদানের নিয়ম জানুন। টেকনিক্যাল জটিলতা ছাড়া প্রোগ্রামিংয়ের মূল ধারণা পরিষ্কার করে নিন এই ভিডিওতে।\n\n#API #ProgrammingBangla #TechExplainer #WebDevelopment #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- Red Hat: What are APIs? https://www.redhat.com/en/topics/api/what-are-application-programming-interfaces\n- AWS: What is an API? https://aws.amazon.com/what-is/api/\n- FreeCodeCamp: What is an API in English Please https://www.freecodecamp.org/news/what-is-an-api-in-english-please-b880a3214a82/\n- MuleSoft: What is an API https://www.mulesoft.com/resources/api/what-is-an-api",
-      "tags": [
-        "what is api in bengali",
-        "api explained",
-        "API ki",
-        "programming basics bangla",
-        "api bangla tutorial",
-        "software development",
-        "web development bangla",
-        "json format",
-        "client server architecture",
-        "tech education bangla",
-        "api kivabe kaj kore",
-        "coding for beginners"
-      ],
-      "topic": "API কী: রেস্টুরেন্টের ওয়েটারের উদাহরণ",
-      "dir": "/home/runner/work/superautovid/superautovid/out/manual-2026-12-19-1059",
-      "video_file_id": "BAACAgUAAxkDAANHayZl9TluELq8OPu3aoIzTPH6tCwAAoUiAAJfejlVrYpBNn7LMeE9BA"
-    },
-    "74": {
-      "title": "QR কোড স্ক্যান করলে কী ঘটে? জানুন এর পেছনের প্রযুক্তি",
-      "description": "ক্যামেরা কীভাবে একটি কিউআর কোডের গোপন তথ্য চোখের পলকে পড়ে ফেলে তা জানুন। বারকোডের চেয়ে কেন এটি আলাদা এবং কীভাবে নষ্ট হয়ে গেলেও কাজ করে, তা সহজ ভাষায় ব্যাখ্যা করা হয়েছে এই ভিডিওতে।\n\n#QRCode #TechBangla #ScienceShorts #HowItWorks #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- Denso Wave QR Code Technology https://www.denso-wave.com/en/technology/vol1.html\n- QRcode.com About QR Code https://www.qrcode.com/en/about/\n- QRcode.com Error Correction https://www.qrcode.com/en/about/error_correction.html",
-      "tags": [
-        "QR কোড কীভাবে কাজ করে",
-        "how qr code works",
-        "qr code technology",
-        "qr code bangla",
-        "কিউআর কোড",
-        "barcode vs qr code",
-        "qr code scanner",
-        "reed solomon code",
-        "tech explainer bangla",
-        "science shorts bangla",
-        "তথ্যপ্রযুক্তি"
-      ],
-      "topic": "QR কোড কীভাবে কাজ করে",
-      "dir": "/home/runner/work/superautovid/superautovid/out/manual-2026-12-19-1113",
-      "video_file_id": "BAACAgUAAxkDAANKayZojcGfev2pHFJUgigni9h-XhAAApMiAAJfejlVyl00y3UxwCg9BA"
     }
   },
   "uploaded": {
@@ -112,6 +71,18 @@
     },
     "fea1b4195aa5d7999610bec6326a2fc0459ac5a265e42910d5fc85b31953faca": {
       "youtube": "https://youtube.com/shorts/YeMlpTS0Bzw"
+    },
+    "AgADhSIAAl96OVU": {
+      "youtube": "https://youtube.com/shorts/ZpO-aKWiLi8"
+    },
+    "f4632161401ce2ca1d73a71e477a036f852cfe067bfd0309d2f8ae3eaf2bdc3b": {
+      "youtube": "https://youtube.com/shorts/ZpO-aKWiLi8"
+    },
+    "AgADkyIAAl96OVU": {
+      "youtube": "https://youtube.com/shorts/SzMwXB5w1Y8"
+    },
+    "0bac87c15fbdeef274c1b2f6c26dea8df2d724870aead11b784b85449b6127d2": {
+      "youtube": "https://youtube.com/shorts/SzMwXB5w1Y8"
     }
   },
   "ignore_before": 1797632388
