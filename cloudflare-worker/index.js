@@ -28,7 +28,7 @@ async function github(request, env, path, options = {}) {
     headers: {
       accept: "application/vnd.github+json",
       authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      "user-agent": "autovid-telegram-worker",
+      "user-agent": "superautovid-telegram-worker",
       ...(options.headers || {}),
     },
   });
@@ -234,7 +234,7 @@ async function processUpdate(env, update) {
 
 export default {
   async fetch(request, env, ctx) {
-    if (request.method !== "POST") return json({ ok: true, service: "autovid telegram webhook" });
+    if (request.method !== "POST") return json({ ok: true, service: "superautovid telegram webhook" });
     if (env.TELEGRAM_WEBHOOK_SECRET &&
         request.headers.get("x-telegram-bot-api-secret-token") !== env.TELEGRAM_WEBHOOK_SECRET) {
       return json({ ok: false }, 401);
@@ -251,7 +251,12 @@ export default {
     const message = update.message;
     if (!message) return json({ ok: true });
     const chatId = String(message.chat?.id || "");
-    if (env.TELEGRAM_CHAT_ID && chatId !== String(env.TELEGRAM_CHAT_ID)) return json({ ok: true });
+    const senderId = String(message.from?.id || "");
+    // Security: obey ONLY the owner's private chat. TELEGRAM_CHAT_ID must be set; everyone else is ignored.
+    const owner = String(env.TELEGRAM_CHAT_ID || "").trim();
+    if (!owner || chatId !== owner || senderId !== owner || message.chat?.type !== "private") {
+      return json({ ok: true });
+    }
 
     // Acknowledge Telegram before making GitHub or Bot API calls. Telegram retries
     // webhook updates when it receives a non-2xx response or waits too long; those

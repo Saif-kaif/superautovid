@@ -1,0 +1,63 @@
+name: Telegram webhook setup (Cloudflare)
+
+# After the Cloudflare worker is deployed, run this with the worker's address
+# (https://superautovid-bot.<your-name>.workers.dev). It points Telegram at the worker so the bot
+# answers instantly. Run it with "remove" ticked to go back to GitHub polling.
+on:
+  workflow_dispatch:
+    inputs:
+      worker_url:
+        description: "Worker address, e.g. https://superautovid-bot.yourname.workers.dev"
+        required: false
+        type: string
+      remove:
+        description: "Remove the webhook (go back to polling)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  webhook:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set or remove the Telegram webhook
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          WORKER_URL: ${{ inputs.worker_url }}
+          REMOVE: ${{ inputs.remove }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          tok = os.environ["TELEGRAM_BOT_TOKEN"].strip()
+          def call(method, **data):
+              req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/{method}",
+                                           urllib.parse.urlencode(data).encode())
+              return json.load(urllib.request.urlopen(req, timeout=30))
+          def tell(text):
+              call("sendMessage", chat_id=os.environ["TELEGRAM_CHAT_ID"], text=text)
+          if os.environ.get("REMOVE") == "true":
+              print(call("deleteWebhook"))
+              tell("ℹ️ Webhook সরানো হয়েছে। বট আবার GitHub polling দিয়ে চলবে।")
+              raise SystemExit(0)
+          url = os.environ.get("WORKER_URL", "").strip().rstrip("/")
+          secret = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+          if not url.startswith("https://") or not url.endswith(".workers.dev"):
+              raise SystemExit("::error::worker_url must look like https://superautovid-bot.NAME.workers.dev")
+          if not secret:
+              raise SystemExit("::error::Add the GitHub secret TELEGRAM_WEBHOOK_SECRET first (same value as in Cloudflare)")
+          # quick health check of the worker before switching
+          try:
+              print("worker says:", urllib.request.urlopen(url, timeout=20).read()[:120])
+          except Exception as e:
+              raise SystemExit(f"::error::Worker is not reachable at {url}: {e}")
+          print(call("setWebhook", url=url, secret_token=secret, allowed_updates='["message"]',
+                     drop_pending_updates="false"))
+          info = call("getWebhookInfo")["result"]
+          print({k: info.get(k) for k in ("url", "pending_update_count", "last_error_message")})
+          tell("✅ Bot এখন Cloudflare দিয়ে চলছে, মেসেজের উত্তর সাথে সাথে আসবে। /help লিখে দেখুন।")
+          PY

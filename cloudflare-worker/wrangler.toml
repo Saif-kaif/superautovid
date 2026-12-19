@@ -1,7 +1,7 @@
-name = "autovid-telegram"
+name = "superautovid-bot"
 main = "index.js"
 compatibility_date = "2026-11-17"
 
 [vars]
-GITHUB_REPO = "smsmorsalin/autovid"
+GITHUB_REPO = "Saif-kaif/superautovid"
 GITHUB_BRANCH = "main"

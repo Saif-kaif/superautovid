@@ -36,11 +36,17 @@ HELP = (
 )
 
 
+class WebhookActive(Exception):
+    pass
+
+
 def _api(token, method, **kwargs):
     response = requests.post(
         f"https://api.telegram.org/bot{token}/{method}", timeout=120, **kwargs
     )
     data = response.json()
+    if response.status_code == 409 and method == "getUpdates":
+        raise WebhookActive("a Telegram webhook (Cloudflare worker) is handling messages")
     if not response.ok:
         description = data.get("description", response.reason)
         raise RuntimeError(f"Telegram {method} failed ({response.status_code}): {description}")
@@ -300,15 +306,19 @@ def poll(config_path=None, watch=False):
     state = _state()
     log("Telegram bot started" + (" (watch mode)" if watch else " (single pass)"))
     while True:
-        updates = _api(
-            token,
-            "getUpdates",
-            data={
-                "offset": state["offset"] + 1,
-                "timeout": 50 if watch else 0,
-                "allowed_updates": '["message"]',
-            },
-        )
+        try:
+            updates = _api(
+                token,
+                "getUpdates",
+                data={
+                    "offset": state["offset"] + 1,
+                    "timeout": 50 if watch else 0,
+                    "allowed_updates": '["message"]',
+                },
+            )
+        except WebhookActive as exc:
+            log(f"polling not needed: {exc}")
+            return
         for update in updates:
             state["offset"] = max(state["offset"], update["update_id"])
             message = update.get("message")
