@@ -70,6 +70,9 @@ tts:
   # then Sarvam (free starting credits), ElevenLabs (if key), Edge (unlimited, a bit less natural).
   provider: [gemini, sarvam, elevenlabs, edge]
   gemini_one_call: true
+  # Make videos ONLY with the Gemini voice. If Gemini is unavailable (daily free quota used up)
+  # the video is postponed to the next run instead of using another voice.
+  gemini_only: true
   sarvam_model: "bulbul:v3"
   sarvam_language: bn-IN
   sarvam_speakers: [ishita, shreya]

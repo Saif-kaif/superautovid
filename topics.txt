@@ -5,6 +5,17 @@
 # Format: style | topic     (explainer = concept with analogy, timeline3d = dated history story)
 # The scheduler makes the first line not yet produced. Add new lines at the bottom.
 
+explainer | ব্ল্যাক হোলে পড়ে গেলে কী হবে?
+explainer | ৫টি দেশ, যেগুলো ম্যাপে খুঁজে পাওয়া কঠিন
+explainer | বিমানের খাবারের স্বাদ মাটির চেয়ে আলাদা লাগে কেন?
+timeline3d | কে ইন্টারনেট আবিষ্কার করেছিল?
+explainer | কিছু গাড়িতে লুকানো ফিচার থাকে কেন?
+explainer | ভুল করে আবিষ্কার হওয়া জিনিস, যা পৃথিবী বদলে দিয়েছে
+explainer | গাছেরা কি মাটির নিচে একে অপরের সাথে কথা বলে?
+explainer | হ্যাকাররা কীভাবে পাসওয়ার্ড চুরি করে, আর কীভাবে বাঁচবেন
+explainer | বরফ পানিতে ভাসে কেন?
+explainer | ২০৫০ সালে পৃথিবী দেখতে কেমন হবে?
+explainer | ৫টি অবিশ্বাস্য সত্য, যা শুনলে মিথ্যা মনে হয়
 explainer | ক্যাশ (cache) কী এবং কেন কম্পিউটার দ্রুত হয়: বইয়ের টেবিলের উদাহরণ
 timeline3d | মোবাইল ফোনের ইতিহাস: টেলিফোন থেকে স্মার্টফোন
 explainer | API কী: রেস্টুরেন্টের ওয়েটারের উদাহরণ

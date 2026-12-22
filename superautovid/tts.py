@@ -12,6 +12,10 @@ import requests
 from .util import env, load_config, log, media_duration, run
 
 
+class GeminiVoiceUnavailable(RuntimeError):
+    """Gemini voice could not be made (usually the free daily quota is used up)."""
+
+
 USED = []   # voice providers used in this run (shown in the Telegram review)
 
 

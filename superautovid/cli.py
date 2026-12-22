@@ -40,7 +40,7 @@ def _similar(a, b, threshold=0.55):
     return bool(sa) and sa == sb and _is_history(a) == _is_history(b)
 
 
-_STOP = set("কী কি কীভাবে কিভাবে কেন কেমন কোথায় কখন এবং ও আর কাজ করে করে? হয় থেকে আজ উদাহরণ "
+_STOP = set("কে কী কি কীভাবে কিভাবে কেন কেমন কোথায় কখন এবং ও আর কাজ করে করে? হয় থেকে আজ উদাহরণ "
             "what how why is the a an of and does do work works".split())
 
 
@@ -214,7 +214,13 @@ def main():
         remaining = max(0, pending_script_count() - int(was_pending))
         ep = cfg["series"].get("episode_start", 1) + len(_done())
         out = pathlib.Path(a.out_root) / f"{datetime.datetime.now():%Y-%m-%d-%H%M%S}-{_slug(topic)}"
-        pipeline.make_video(cfg, out, topic, a.style, None, ep)
+        from .tts import GeminiVoiceUnavailable
+        try:
+            pipeline.make_video(cfg, out, topic, a.style, None, ep)
+        except GeminiVoiceUnavailable as exc:
+            notify.telegram_message(f"⏳ \"{topic}\": Gemini কণ্ঠে ভিডিও বানানো যায়নি (সম্ভবত আজকের ফ্রি কোটা শেষ)। "
+                                    f"পরে আবার চেষ্টা করুন।\nকারণ: {str(exc)[:200]}")
+            return
         message_id = notify.telegram(out, remaining=remaining)
         if not message_id:
             raise RuntimeError("Video was created but could not be sent to Telegram for review")
@@ -237,7 +243,16 @@ def main():
         from . import pipeline
         ep = cfg["series"].get("episode_start", 1) + len(_done())
         out = pathlib.Path(a.out_root) / f"{datetime.date.today().isoformat()}-{_slug(topic)}"
-        pipeline.make_video(cfg, out, topic, style, None, ep)
+        from .tts import GeminiVoiceUnavailable
+        try:
+            pipeline.make_video(cfg, out, topic, style, None, ep)
+        except GeminiVoiceUnavailable as exc:
+            log("Gemini voice not available, video postponed:", exc)
+            if "429" in str(exc) or "quota" in str(exc).lower() or "RESOURCE_EXHAUSTED" in str(exc):
+                notify.telegram_message(f"⏳ আজ Gemini কণ্ঠের ফ্রি কোটা শেষ। \"{topic}\" ভিডিওটা পরের বার তৈরি হবে।")
+            else:
+                notify.telegram_message(f"⏳ Gemini কণ্ঠে ভিডিও বানানো যায়নি, পরের বার আবার চেষ্টা হবে।\nকারণ: {str(exc)[:200]}")
+            return
         # Send the review video first: if Telegram fails the topic is not marked done,
         # so the next run retries it instead of silently skipping the video. The count
         # is reduced by one because this topic is about to be marked done.

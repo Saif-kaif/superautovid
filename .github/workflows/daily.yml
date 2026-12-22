@@ -3,7 +3,8 @@ name: Daily video
 on:
   schedule:
     # 04:00 UTC = 10:00 Bangladesh time.
-    - cron: "13 9 * * *"   # 15:13 Bangladesh time, after Gemini's free daily voice quota resets
+    - cron: "13 9 * * *"    # 15:13 Bangladesh time (after Gemini's daily quota resets)
+    - cron: "13 15 * * *"   # 21:13 Bangladesh time (second video if the Gemini quota allows)
   workflow_dispatch:
     inputs:
       topic:

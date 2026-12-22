@@ -40,6 +40,8 @@ def make_video(cfg, out_dir, topic=None, style="explainer", script_path=None, ep
             for i in todo:
                 write_json(work / f"s{i:02d}_words.json", [])
         except (Exception, SystemExit) as e:
+            if cfg["tts"].get("gemini_only"):
+                raise tts.GeminiVoiceUnavailable(str(e)[:300])
             log("voice: Gemini one-call mode failed, using the next voices per scene:", str(e)[:200])
             for i in todo:
                 (work / f"s{i:02d}.mp3").unlink(missing_ok=True)
