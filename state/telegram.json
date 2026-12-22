@@ -1,5 +1,5 @@
 {
-  "offset": 774655733,
+  "offset": 774655735,
   "pending": {
     "46": {
       "title": "ইন্টারনেট কীভাবে কাজ করে? সমুদ্রের নিচে তারের গোপন রহস্য",
@@ -84,24 +84,9 @@
     },
     "91": {
       "title": "ইন্টারনেটের জন্ম হলো কীভাবে? আরপানেট থেকে আজকের রূপ",
-      "description": "ইন্টারনেটের জন্ম ও বিবর্তনের রোমাঞ্চকর ইতিহাস জানুন এই ভিডিওতে। ১৯৫৮ সালে আরপানেট থেকে শুরু করে কীভাবে আধুনিক ইন্টারনেট এবং ওয়ার্ল্ড ওয়াইড ওয়েব তৈরি হলো, তা সংক্ষেপে তুলে ধরা হয়েছে।\n\n#InternetHistory #ARPANET #ScienceBangla #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- DARPA - ARPA Creation https://www.darpa.mil/about-us/timeline/arpa-creation\n- History - First Words Sent By Internet https://www.history.com/this-day-in-history/first-words-sent-by-internet\n- DARPA - Modern Internet https://www.darpa.mil/about-us/timeline/modern-internet\n- CERN - Birth of the Web https://home.cern/news/news/computing/world-wide-web-born-cERN-30-years-ago\n- ITU - Facts and Figures 2024 https://www.itu.int/itu-d/reports/statistics/facts-figures-2024/",
-      "tags": [
-        "ইন্টারনেটের ইতিহাস",
-        "History of Internet",
-        "ARPANET",
-        "আরপানেট",
-        "কেমন করে ইন্টারনেট এলো",
-        "Tim Berners-Lee",
-        "World Wide Web",
-        "কম্পিউটার ইতিহাস",
-        "Internet Technology",
-        "Bengali Science Facts",
-        "TCP IP bangla",
-        "ইন্টারনেট আবিষ্কার"
-      ],
-      "topic": "ইন্টারনেটের ইতিহাস: আরপানেট থেকে আজ",
-      "dir": "/home/runner/work/superautovid/superautovid/out/2026-12-21-ইন্টারনেটের-ইতিহাস-আরপানেট-থেকে-আজ",
-      "video_file_id": "BAACAgUAAxkDAANbayl40Mh2gZbUYq_QHfSKuuC3dEsAAkshAAJqbkhVWDATFCdU-UY9BA"
+      "description": "🎙 কণ্ঠ: gemini",
+      "tags": [],
+      "topic": "ইন্টারনেটের জন্ম হলো কীভাবে? আরপানেট থেকে আজকের রূপ"
     }
   },
   "uploaded": {
@@ -137,6 +122,12 @@
     },
     "557982f0c6bad26617b4e1b195b57837c943756159854f015192a8822273fc9f": {
       "youtube": "https://youtube.com/shorts/Ki6BzQcmENE"
+    },
+    "AgADSyEAAmpuSFU": {
+      "youtube": "https://youtube.com/shorts/jh05rvSIZ6I"
+    },
+    "683de4efa2e90a3d6bdeca975365a32fe9a5d11b09f3b85c758f0412de2f43ce": {
+      "youtube": "https://youtube.com/shorts/jh05rvSIZ6I"
     }
   },
   "ignore_before": 1797632388
