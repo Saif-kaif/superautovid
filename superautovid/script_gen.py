@@ -472,3 +472,29 @@ def make_metadata(script, cfg):
     except (Exception, SystemExit) as e:
         log("metadata step failed, using the script's own title/hashtags:", str(e)[:150])
         return fallback
+
+
+def suggest_topic(done_topics, cfg, similar, tries=3):
+    """Invent one new Bengali video topic that is not like any topic already made."""
+    channel = cfg.get("series", {}).get("name", "")
+    recent = "\n".join("- " + t for t in done_topics[-80:])
+    for _ in range(tries):
+        text = _llm(cfg,
+                    "You plan topics for a Bengali YouTube Shorts channel about computer science, technology, "
+                    "science and how everyday things work. Reply with JSON only.",
+                    f"Channel: {channel}\nTopics ALREADY MADE (do not repeat or rephrase any of them):\n{recent}\n\n"
+                    "Suggest ONE new, specific, curious topic in Bengali that a student would want to watch. "
+                    'Return {"style": "explainer" or "timeline3d", "topic": "..."} - use timeline3d only for history.',
+                    max_tokens=400)
+        m = re.search(r"\{.*\}", text, re.S)
+        if not m:
+            continue
+        try:
+            d = json.loads(m.group(0))
+        except Exception:
+            continue
+        topic = str(d.get("topic", "")).strip()
+        style = d.get("style") if d.get("style") in ("explainer", "timeline3d") else "explainer"
+        if topic and not any(similar(topic, t) for t in done_topics):
+            return style, topic
+    raise RuntimeError("could not find a new topic that differs from the old ones")

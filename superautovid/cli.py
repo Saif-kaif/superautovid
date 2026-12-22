@@ -19,6 +19,47 @@ def _done():
     return json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else []
 
 
+def _norm_topic(t):
+    t = re.sub(r"[^\w\u0980-\u09FF]+", " ", str(t).lower())
+    return " ".join(t.split())
+
+
+def _similar(a, b, threshold=0.55):
+    """True when two topics are about the same thing (same words / mostly the same letters)."""
+    a, b = _norm_topic(a), _norm_topic(b)
+    if not a or not b:
+        return False
+    if a == b or a in b or b in a:
+        return True
+    grams = lambda x: {x[i:i + 3] for i in range(max(len(x) - 2, 1))}
+    ga, gb = grams(a), grams(b)
+    if len(ga & gb) / max(len(ga | gb), 1) >= threshold:
+        return True
+    # same main subject (first meaningful word, e.g. "ক্যাশ") and both are "how/what" or both history
+    sa, sb = _subject(a), _subject(b)
+    return bool(sa) and sa == sb and _is_history(a) == _is_history(b)
+
+
+_STOP = set("কী কি কীভাবে কিভাবে কেন কেমন কোথায় কখন এবং ও আর কাজ করে করে? হয় থেকে আজ উদাহরণ "
+            "what how why is the a an of and does do work works".split())
+
+
+def _subject(t):
+    for w in t.split():
+        w = re.sub(r"(এর|ের|র|টি|টা|গুলো)$", "", w)
+        if len(w) >= 2 and w not in _STOP:
+            return w
+    return ""
+
+
+def _is_history(t):
+    return any(k in t for k in ("ইতিহাস", "history", "বিবর্তন", "আবিষ্কার"))
+
+
+def _already_made(topic):
+    return any(_similar(topic, d["topic"]) for d in _done())
+
+
 def _scripts_file():
     return ROOT / "scripts.json"
 
@@ -69,9 +110,8 @@ def _is_pending_topic(topic, topics_file=ROOT / "topics.txt"):
 
 def next_topic(topics_file):
     """First line of topics.txt (format 'style | topic') that has not been produced yet."""
-    done = {d["topic"] for d in _done()}
     for item in _queued_scripts():
-        if not item.get("done") and item["topic"] not in done:
+        if not item.get("done") and not _already_made(item["topic"]):
             return item.get("style", "explainer"), item["topic"]
     for line in pathlib.Path(topics_file).read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -81,7 +121,7 @@ def next_topic(topics_file):
         style, topic = style.strip(), topic.strip()
         if style not in ("explainer", "timeline3d"):
             style, topic = "explainer", line
-        if topic not in done:
+        if not _already_made(topic):
             return style, topic
     return None, None
 
@@ -182,6 +222,14 @@ def main():
 
     elif a.cmd == "next":
         style, topic = next_topic(a.topics)
+        if not topic:
+            try:
+                from . import script_gen
+                style, topic = script_gen.suggest_topic([d["topic"] for d in _done()], cfg, _similar)
+                log("topic list used up; new topic:", topic)
+            except Exception as exc:
+                log("could not invent a new topic:", exc)
+                style, topic = None, None
         if not topic:
             log("no pending topics in", a.topics)
             notify.telegram_message("আজকের জন্য কোনো নতুন ভিডিও টপিক বাকি নেই। নতুন টপিক যোগ হলে পরের নির্ধারিত সময়ে তৈরি হবে।")

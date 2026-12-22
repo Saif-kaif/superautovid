@@ -88,11 +88,9 @@ jobs:
           STYLE: ${{ inputs.style }}
         run: |
           if [ -n "$TOPIC" ]; then
-            python -m superautovid make \
+            python -m superautovid create \
               --topic "$TOPIC" \
-              --style "${STYLE:-explainer}" \
-              --out "out/manual-$(date +%F-%H%M)" \
-              --notify
+              --style "${STYLE:-explainer}"
           else
             python -m superautovid next
           fi
