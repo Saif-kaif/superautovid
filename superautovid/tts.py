@@ -378,8 +378,11 @@ def synthesize_batch(texts, outs, cfg):
     total = media_duration(wav)
     weights = [max(len(t.strip()), 1) for t in texts]
     cuts = None
+    speech_end = None
     try:                                   # 1st choice: real word timings from Whisper
-        cuts = _asr_cuts(_groq_words(wav), _silences(wav, -35, 0.08), total, texts)
+        words = _groq_words(wav)
+        speech_end = max(w[1] for w in words)
+        cuts = _asr_cuts(words, _silences(wav, -35, 0.08), total, texts)
         log("TTS batch split: using Whisper word timings")
     except (Exception, SystemExit) as e:
         log(f"TTS batch split with Whisper failed: {str(e)[:160]}")
@@ -391,13 +394,22 @@ def synthesize_batch(texts, outs, cfg):
             log(f"TTS batch split ({noise}dB, {ml}s): {e}")
     if cuts is None:
         raise RuntimeError("could not split the Gemini narration into scenes")
-    bounds = [0.0] + cuts + [total]
+    # Gemini sometimes leaves a short glitch/crackle after the last word ("something disconnected" sound
+    # at the end of the video). End the last scene just after the last spoken word instead of at the
+    # end of the file.
+    end = total
+    if speech_end and cuts and speech_end > cuts[-1] + 0.5:
+        end = min(total, speech_end + 0.30)
+        if end < total - 0.05:
+            log(f"TTS: dropping {total - end:.2f}s after the last spoken word")
+    bounds = [0.0] + cuts + [end]
     results = []
     for i, out in enumerate(outs):
         a, b = bounds[i], bounds[i + 1]
         run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", wav,
              "-af", "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,"
-                    "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,areverse",
+                    "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,"
+                    "afade=t=in:d=0.04,areverse,afade=t=in:d=0.012",      # soft edges: no clicks at cuts
              "-codec:a", "libmp3lame", "-q:a", "3", out])
         results.append((str(out), media_duration(out), None))
     USED.append("gemini")

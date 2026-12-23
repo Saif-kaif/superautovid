@@ -327,7 +327,8 @@ def compose_scene(cfg, workdir, tag, D, bg, bg_is_video, fixed, segs, audio, mot
         fg.append(f"{cur}[caps]overlay=0:{int(CAP_Y * W / DW)}:format=auto[v2]")
         cur = "[v2]"
     fg.append(f"{cur}format=yuv420p[vout]")
-    fg.append(f"[{audio_i}:a]aresample=44100,aformat=channel_layouts=stereo,apad=whole_dur={D:.3f},atrim=end={D:.3f}[aout]")
+    fg.append(f"[{audio_i}:a]aresample=44100,aformat=channel_layouts=stereo,afade=t=in:d=0.01,"
+              f"apad=whole_dur={D:.3f},atrim=end={D:.3f},afade=t=out:st={max(D - 0.03, 0):.3f}:d=0.03[aout]")
     cmd += ["-filter_complex", ";".join(fg), "-map", "[vout]", "-map", "[aout]", "-t", f"{D:.3f}",
             "-r", str(fps), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", "-movflags", "+faststart", str(out)]
@@ -336,9 +337,22 @@ def compose_scene(cfg, workdir, tag, D, bg, bg_is_video, fixed, segs, audio, mot
 
 
 def concat_scenes(paths, out, workdir):
+    """Join scenes: video is copied, audio is re-encoded as one continuous track (no AAC seams between
+    scenes) and faded out over the last half second so the video never ends on a pop."""
+    from .util import media_duration
     lst = pathlib.Path(workdir) / "scenes.txt"
     lst.write_text("\n".join(f"file '{p}'" for p in paths), encoding="utf-8")
-    run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out])
+    raw = pathlib.Path(workdir) / "joined_raw.mp4"
+    run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", raw])
+    probe = run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration",
+                 "-of", "csv=p=0", raw])
+    try:
+        dur = float(probe.stdout.strip().splitlines()[0])      # audio ends exactly with the picture
+    except (ValueError, IndexError, AttributeError):
+        dur = media_duration(raw)
+    run(["ffmpeg", "-y", "-v", "error", "-i", raw, "-map", "0:v", "-map", "0:a", "-c:v", "copy",
+         "-af", f"apad,atrim=end={dur:.3f},afade=t=out:st={max(dur - 0.5, 0):.3f}:d=0.5",
+         "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", "-movflags", "+faststart", out])
     return out
 
 
