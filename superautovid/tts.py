@@ -4,6 +4,7 @@ import base64
 import io
 import pathlib
 import re
+import subprocess
 import time
 import wave
 
@@ -365,6 +366,35 @@ def _asr_cuts(words, silences, total, texts):
     return cuts
 
 
+def _tail_burst_start(wav, end, look=1.2):
+    """If the last ~second of speech contains a burst much louder than the normal voice (Gemini's
+    end-of-audio glitch), return the time it starts, else None."""
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav), "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
+                         capture_output=True).stdout
+    x = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+    sr, win = 16000, 400                                   # 25 ms windows
+    n = int(end * sr)
+    if n < 3 * sr:
+        return None
+    peaks = np.array([np.abs(x[i:i + win]).max() for i in range(0, n - win, win)])
+    speech = peaks[peaks > 0.05]
+    if len(speech) < 40:
+        return None
+    normal = float(np.percentile(speech, 90))             # loud-but-normal speech level
+    start = max(0, len(peaks) - int(look * sr / win))
+    for k in range(start, len(peaks)):
+        if peaks[k] > max(1.7 * normal, 0.55):
+            # walk back to the quiet moment just before the burst
+            j = k
+            while j > start and peaks[j - 1] > 0.6 * normal:
+                j -= 1
+            t = j * win / sr
+            log(f"TTS: loud noise at the end ({peaks[k]:.2f} vs normal {normal:.2f}) from {t:.2f}s, cutting it")
+            return t
+    return None
+
+
 def synthesize_batch(texts, outs, cfg):
     """All scene narrations in one Gemini TTS request (saves the tiny free daily quota), then the audio is
     cut at the pauses between scenes. Returns [(path, duration, None)]; raises so the caller can fall back."""
@@ -373,7 +403,8 @@ def synthesize_batch(texts, outs, cfg):
     def _end(t):
         t = t.strip()
         return t if t.endswith(("…", "...")) else t.rstrip("।.!?,") + ("।…" if not t.endswith(("?", "!")) else t[-1] + "…")
-    script = "\n\n".join(_end(t) for t in texts)
+    parts = [_end(t) for t in texts[:-1]] + [texts[-1].strip().rstrip("…").rstrip(".") or texts[-1].strip()]
+    script = "\n\n".join(parts)
     _gemini_wav(script, wav, cfg)          # paragraph breaks alone give the pauses used for splitting
     total = media_duration(wav)
     weights = [max(len(t.strip()), 1) for t in texts]
@@ -402,6 +433,12 @@ def synthesize_batch(texts, outs, cfg):
         end = min(total, speech_end + 0.30)
         if end < total - 0.05:
             log(f"TTS: dropping {total - end:.2f}s after the last spoken word")
+    try:
+        burst = _tail_burst_start(wav, end)
+        if burst and (not cuts or burst > cuts[-1] + 0.8):
+            end = burst
+    except Exception as exc:
+        log(f"TTS: end-noise check skipped: {exc}")
     bounds = [0.0] + cuts + [end]
     results = []
     for i, out in enumerate(outs):
@@ -411,6 +448,13 @@ def synthesize_batch(texts, outs, cfg):
                     "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,"
                     "afade=t=in:d=0.04,areverse,afade=t=in:d=0.012",      # soft edges: no clicks at cuts
              "-codec:a", "libmp3lame", "-q:a", "3", out])
+        if i == len(outs) - 1:                     # gentle ending: no hard stop on the last word
+            soft = pathlib.Path(out).with_suffix(".soft.mp3")
+            d = media_duration(out)
+            run(["ffmpeg", "-y", "-v", "error", "-i", out, "-af",
+                 f"afade=t=out:st={max(d - 0.18, 0):.3f}:d=0.18,apad=pad_dur=0.25",
+                 "-codec:a", "libmp3lame", "-q:a", "3", soft])
+            soft.replace(out)
         results.append((str(out), media_duration(out), None))
     USED.append("gemini")
     log(f"TTS: Gemini narration split into {len(outs)} scenes ({total:.1f}s)")
