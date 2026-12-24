@@ -341,27 +341,48 @@ def _asr_cuts(words, silences, total, texts):
         return (t_end + t_next) / 2, left <= 2 and right <= 2
 
     pauses = [((a + b) / 2, b - a) for a, b in silences]
-    cuts, prev = [], 0.0
+    est = []
     for e in ends[:-1]:
         t, sure = time_after(e)
         if sure:            # both neighbouring letters matched: the nearest pause is the scene break
-            near = [(m, d) for m, d in pauses if abs(m - t) <= 0.35 and m > prev + 0.5]
+            near = [(m, d) for m, d in pauses if abs(m - t) <= 0.35]
             pick = min(near, key=lambda x: abs(x[0] - t)) if near else None
         else:               # less certain: prefer a clear (long) pause close by
-            near = [(m, d) for m, d in pauses if abs(m - t) <= 0.7 and m > prev + 0.5]
+            near = [(m, d) for m, d in pauses if abs(m - t) <= 0.7]
             pick = max(near, key=lambda x: x[1] - 0.25 * abs(x[0] - t)) if near else None
-        if pick:
-            t = pick[0]
-        if t <= prev + 0.5:
+        est.append([pick[0] if pick else t, sure])
+    # Repair: a break that is out of order (usually around a very short scene) is re-estimated from the
+    # neighbouring good breaks by letter share, instead of throwing the whole split away.
+    MIN = 0.35
+    good = [True] * len(est)
+    for i in range(len(est)):
+        lo = est[i - 1][0] if i else 0.0
+        hi = est[i + 1][0] if i + 1 < len(est) else total
+        if not (lo + MIN < est[i][0] < hi - MIN):
+            good[i] = False
+    if sum(good) < 0.6 * len(est):
+        raise RuntimeError("too many uncertain scene breaks")
+    anchors = [(0, 0.0)] + [(ends[i], est[i][0]) for i in range(len(est)) if good[i]] + [(ends[-1], total)]
+    for i in range(len(est)):
+        if good[i]:
+            continue
+        a = max((x for x in anchors if x[0] < ends[i]), key=lambda x: x[0])
+        b = min((x for x in anchors if x[0] > ends[i]), key=lambda x: x[0])
+        t = a[1] + (b[1] - a[1]) * (ends[i] - a[0]) / max(b[0] - a[0], 1)
+        near = [(m, d) for m, d in pauses if abs(m - t) <= 0.4]
+        est[i][0] = min(near, key=lambda x: abs(x[0] - t))[0] if near else t
+        log(f"TTS: scene break {i + 1} re-estimated from its neighbours")
+    cuts = [e[0] for e in est]
+    for i in range(1, len(cuts)):
+        if cuts[i] <= cuts[i - 1] + 0.25:
             raise RuntimeError("scene break order broken")
-        cuts.append(t)
-        prev = t
     weights = [max(_nchars(t), 1) for t in texts]
     tot = float(sum(weights))
     bounds = [0.0] + cuts + [total]
     for i, n in enumerate(weights):
         seg, e = bounds[i + 1] - bounds[i], total * n / tot
-        if seg < 0.6 or not (0.4 * e <= seg <= (2.0 if i == 0 else 2.4) * e):
+        # the cuts come from what was actually spoken, so only gross errors are rejected here
+        if seg < 0.3 or not (0.2 * e <= seg <= 3.5 * e):
             raise RuntimeError(f"scene {i + 1} split looks wrong ({seg:.1f}s, expected about {e:.1f}s)")
     return cuts
 
