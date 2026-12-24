@@ -387,31 +387,32 @@ def _asr_cuts(words, silences, total, texts):
     return cuts
 
 
-def _tail_burst_start(wav, end, look=1.2):
-    """If the last ~second of speech contains a burst much louder than the normal voice (Gemini's
-    end-of-audio glitch), return the time it starts, else None."""
+def _tail_burst_start(wav, end, look=0.35):
+    """Gemini often ends its audio with a ~0.15 s crackle about 2-3x louder than the voice, right on or
+    after the last word. If the final `look` seconds before `end` contain such a burst, return the time
+    it starts (so it can be cut away), else None. Measured on real videos: voice ~0.37, burst ~0.97."""
     import numpy as np
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav), "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
                          capture_output=True).stdout
     x = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
-    sr, win = 16000, 400                                   # 25 ms windows
-    n = int(end * sr)
+    sr, win = 16000, 800                                   # 50 ms windows (same as the audio check)
+    n = min(int(end * sr), len(x))
     if n < 3 * sr:
         return None
-    peaks = np.array([np.abs(x[i:i + win]).max() for i in range(0, n - win, win)])
+    peaks = np.array([np.abs(x[i:i + win]).max() for i in range(0, n - win + 1, win)])
     speech = peaks[peaks > 0.05]
-    if len(speech) < 40:
+    if len(speech) < 30:
         return None
-    normal = float(np.percentile(speech, 90))             # loud-but-normal speech level
+    typical = float(np.median(speech))
+    limit = max(2.2 * typical, 0.65)             # real voice peaks stay below ~1.7x typical
     start = max(0, len(peaks) - int(look * sr / win))
     for k in range(start, len(peaks)):
-        if peaks[k] > max(1.7 * normal, 0.55):
-            # walk back to the quiet moment just before the burst
+        if peaks[k] > limit:
             j = k
-            while j > start and peaks[j - 1] > 0.6 * normal:
+            while j > start and peaks[j - 1] > 1.4 * typical:
                 j -= 1
             t = j * win / sr
-            log(f"TTS: loud noise at the end ({peaks[k]:.2f} vs normal {normal:.2f}) from {t:.2f}s, cutting it")
+            log(f"TTS: loud noise at the end ({peaks[k]:.2f} vs typical voice {typical:.2f}) from {t:.2f}s, cutting it")
             return t
     return None
 
