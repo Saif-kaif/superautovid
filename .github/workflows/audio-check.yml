@@ -1,0 +1,53 @@
+name: Audio check (diagnostics)
+
+# Looks at the audio of a finished video (from a run's "video" artifact) and prints a loudness map of
+# the last seconds, so problems such as a noise at the end can be found exactly.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run id of the Daily video run to check"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: video
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: art
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg && pip install numpy
+      - name: Analyse
+        run: |
+          python3 - <<'PY'
+          import glob, json, subprocess, numpy as np, os
+          files = sorted(glob.glob("art/**/*", recursive=True))
+          print("files:", [f for f in files if os.path.isfile(f)][:40])
+          def pcm(f, sr=44100):
+              raw = subprocess.run(["ffmpeg","-v","error","-i",f,"-f","s16le","-ac","1","-ar",str(sr),"-"],capture_output=True).stdout
+              return np.frombuffer(raw,np.int16).astype(np.float32)/32768
+          def report(f, last=8.0):
+              x = pcm(f); sr = 44100
+              print(f"\n== {f}: {len(x)/sr:.2f}s")
+              print(subprocess.run(["ffprobe","-v","error","-show_entries","stream=codec_type,duration,sample_rate","-of","compact",f],capture_output=True,text=True).stdout)
+              seg = x[-int(last*sr):]; t0 = len(x)/sr - last
+              hp = np.diff(seg, 2)
+              for i in range(0, len(seg)-2205, 2205):           # 50 ms steps
+                  w = seg[i:i+2205]; h = hp[i:i+2205]
+                  peak = float(np.abs(w).max()); rms = float(np.sqrt(np.mean(w**2)))
+                  hf = float(np.sqrt(np.mean(h**2))) / (rms + 1e-6)
+                  print(f"t={t0 + i/sr:7.2f}s peak={peak:.3f} rms={rms:.4f} hf={hf:.2f} " + "#" * int(peak*60))
+          for f in files:
+              if f.endswith("final.mp4"): report(f, 8.0)
+          for f in sorted(glob.glob("art/**/s1[0-9].mp3", recursive=True))[-2:]:
+              report(f, 3.0)
+          for f in glob.glob("art/**/s_end.mp4", recursive=True): report(f, 2.5)
+          PY
