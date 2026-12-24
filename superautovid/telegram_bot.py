@@ -300,19 +300,33 @@ def _handle_message(message, token, cfg, state):
     _publish(token, chat_id, message, pending, file_id, cfg, state, unique_id)
 
 
-def poll(config_path=None, watch=False):
+def poll(config_path=None, watch=False, minutes=0):
+    """minutes > 0: keep listening for that long (stops early once a video was uploaded or
+    rejected). Used right after a video is made, because GitHub runs the 5-minute bot schedule
+    late or not at all, so an 'upload' reply could otherwise wait for hours."""
     token = env("TELEGRAM_BOT_TOKEN")
     cfg = load_config(config_path)
     state = _state()
-    log("Telegram bot started" + (" (watch mode)" if watch else " (single pass)"))
+    deadline = time.time() + minutes * 60 if minutes > 0 else None
+    watch = watch or deadline is not None
+    start_marks = (len(state.get("uploaded", {})), len(state.get("pending", {})))
+    log("Telegram bot started" + (f" (listening up to {minutes} min)" if deadline else
+                                  " (watch mode)" if watch else " (single pass)"))
     while True:
+        wait = 50 if watch else 0
+        if deadline is not None:
+            left = deadline - time.time()
+            if left <= 1:
+                log("listening time over")
+                break
+            wait = int(min(50, max(1, left)))
         try:
             updates = _api(
                 token,
                 "getUpdates",
                 data={
                     "offset": state["offset"] + 1,
-                    "timeout": 50 if watch else 0,
+                    "timeout": wait,
                     "allowed_updates": '["message"]',
                 },
             )
@@ -345,6 +359,11 @@ def poll(config_path=None, watch=False):
             except Exception as exc:
                 log(f"could not confirm Telegram updates: {exc}")
         if not watch:
+            break
+        if deadline is not None and updates and (
+                len(state.get("uploaded", {})) > start_marks[0]
+                or len(state.get("pending", {})) < start_marks[1]):
+            log("review answered, stop listening")
             break
         if not updates:
             time.sleep(1)

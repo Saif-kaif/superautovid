@@ -181,6 +181,8 @@ def main():
     b = sub.add_parser("bot-poll", help="process Telegram commands and video approvals")
     b.add_argument("--watch", action="store_true",
                    help="keep long-polling (local use); default is a single pass for GitHub Actions")
+    b.add_argument("--minutes", type=float, default=0,
+                   help="listen for replies this many minutes (stops early after an upload/reject)")
 
     u = sub.add_parser("bot-update", help="process one Telegram webhook update")
     u.add_argument("--update-json", required=True)
@@ -272,7 +274,7 @@ def main():
 
     elif a.cmd == "bot-poll":
         from .telegram_bot import poll
-        poll(a.config, watch=a.watch)
+        poll(a.config, watch=a.watch, minutes=a.minutes)
 
     elif a.cmd == "bot-update":
         from .telegram_bot import process_update
