@@ -1,5 +1,5 @@
 {
-  "offset": 774655738,
+  "offset": 774655740,
   "pending": {
     "46": {
       "title": "ইন্টারনেট কীভাবে কাজ করে? সমুদ্রের নিচে তারের গোপন রহস্য",
@@ -87,48 +87,6 @@
       "description": "🎙 কণ্ঠ: gemini",
       "tags": [],
       "topic": "ইন্টারনেটের জন্ম হলো কীভাবে? আরপানেট থেকে আজকের রূপ"
-    },
-    "115": {
-      "title": "বিমানের খাবার কেন পানসে লাগে? স্বাদের আসল রহস্য জানুন",
-      "description": "বিমানের কেবিনের উচ্চ বায়ুচাপ এবং শুষ্ক আবহাওয়ায় আমাদের স্বাদ ও ঘ্রাণ নেওয়ার ক্ষমতা কমে যায়। এই ভিডিওতে জানুন কেন আকাশে মিষ্টি বা নোনতা খাবারের স্বাদ বদলে যায়।\n\n#AirplaneFood #ScienceFacts #BengaliEducation #Aviation #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- Fraunhofer Institute - Tasting in the Cabin https://www.fraunhofer.de/en/press/research-news/2011/june/tasting-cabin.html\n- BBC Future - Why in-flight food tastes weird https://www.bbc.com/future/article/20150112-why-in-flight-food-tastes-weird\n- Cornell University - Study on sound and umami https://news.cornell.edu/stories/2015/05/study-flying-high-diminishes-sweet-spurs-umami",
-      "tags": [
-        "airplane food taste",
-        "science of taste",
-        "airplane food facts",
-        "বিমানের খাবার",
-        "Bengali science facts",
-        "in-flight dining",
-        "human biology",
-        "Lufthansa tomato juice",
-        "উমামি স্বাদ",
-        "aviation science",
-        "কেন খাবারের স্বাদ বদলে যায়",
-        "Bengali educational shorts"
-      ],
-      "topic": "বিমানের খাবারের স্বাদ মাটির চেয়ে আলাদা লাগে কেন?",
-      "dir": "/home/runner/work/superautovid/superautovid/out/2026-12-24-বিমানের-খাবারের-স্বাদ-মাটির-চেয়ে-আলাদা-",
-      "video_file_id": "BAACAgUAAxkDAANzayzaTEJktmyLZ2J2m5vGSGTTFSoAAscmAAK0EGhVRP-UHxBa3R49BA"
-    },
-    "119": {
-      "title": "গাড়ির অজানা কিছু লুকানো ফিচার ও সিক্রেট বাটন",
-      "description": "গাড়ির ড্যাশবোর্ড, রিমোট চাবি এবং ট্রাঙ্কের ভেতর থাকা এমন কিছু দরকারি ফিচারের কথা জানুন যা হয়তো আপনি আগে কখনো খেয়াল করেননি। এই ভিডিওতে সহজভাবে গাড়ির গোপন প্রযুক্তিগুলো ব্যাখ্যা করা হয়েছে।\n\n#CarFeatures #BengaliEducation #Automobile #CarHacks #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- BMW Subscription Service https://www.theverge.com/2022/7/12/23204950/bmw-subscription-service-heated-seats-remote-start\n- Gas Gauge Arrow https://www.rd.com/article/gas-gauge-arrow/\n- Interior Trunk Release https://www.federalregister.gov/documents/2000/10/20/00-27038/federal-motor-vehicle-safety-standards-interior-trunk-release",
-      "tags": [
-        "Car hidden features",
-        "গাড়ির গোপন ফিচার",
-        "Car safety tips",
-        "গাড়ির রিমোটের কাজ",
-        "Automobile knowledge",
-        "BMW subscription features",
-        "Car dashboard symbols",
-        "Bengali educational video",
-        "গাড়ির মেইনটেন্যান্স",
-        "Car hacks",
-        "গাড়ির চাবির ম্যাজিক",
-        "Vehicle technology"
-      ],
-      "topic": "কিছু গাড়িতে লুকানো ফিচার থাকে কেন?",
-      "dir": "/home/runner/work/superautovid/superautovid/out/2026-12-24-কিছু-গাড়িতে-লুকানো-ফিচার-থাকে-কেন",
-      "video_file_id": "BAACAgUAAxkDAAN3ayzemJbjU9XjwvaWmCdzU_8Rro4AAs8mAAK0EGhVXiXJu4YymCA9BA"
     }
   },
   "uploaded": {
@@ -188,6 +146,18 @@
     },
     "67b6b8e6cdb550d54a921f6392e2b4ab4551799d71d206b2bd802887c7375a2b": {
       "youtube": "https://youtube.com/shorts/Ous_nKbD1SA"
+    },
+    "AgADxyYAArQQaFU": {
+      "youtube": "https://youtube.com/shorts/zJvnSoQP5ik"
+    },
+    "d5b39a7f8411b4ffdd683c18526387b19615a8769e543840fef7a2dd10023704": {
+      "youtube": "https://youtube.com/shorts/zJvnSoQP5ik"
+    },
+    "AgADzyYAArQQaFU": {
+      "youtube": "https://youtube.com/shorts/_xWjc8by3qM"
+    },
+    "3b640d17fd71222c1b0d9505447ab06f6f59139ac4de46e52dc7d479192d47f0": {
+      "youtube": "https://youtube.com/shorts/_xWjc8by3qM"
     }
   },
   "ignore_before": 1797632388
