@@ -37,6 +37,11 @@ jobs:
           try:
               urllib.request.urlopen(f"https://api.telegram.org/bot{t}/sendMessage", data, timeout=30)
               print("Test message sent. Check Telegram.")
+              info = json.load(urllib.request.urlopen(f"https://api.telegram.org/bot{t}/getWebhookInfo", timeout=30))["result"]
+              url = info.get("url") or ""
+              print("webhook set:", bool(url), "| host:", urllib.parse.urlparse(url).hostname if url else "-")
+              print("pending updates waiting:", info.get("pending_update_count"),
+                    "| last error:", info.get("last_error_message"), info.get("last_error_date"))
           except urllib.error.HTTPError as e:
               desc = json.loads(e.read().decode() or "{}").get("description", str(e))
               hint = {"Unauthorized": "wrong TELEGRAM_BOT_TOKEN"}.get(desc, "")
