@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: superautovid-state
@@ -49,6 +50,40 @@ jobs:
 
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium
+
+      - name: Pause the review listener and handle late Telegram replies
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          TOPIC: ${{ inputs.topic }}
+          STYLE: ${{ inputs.style }}
+        run: |
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow review-listener.yml --status in_progress --json databaseId -q '.[].databaseId'); do
+            gh run cancel -R "$GITHUB_REPOSITORY" "$id" || true
+          done
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow review-listener.yml --status queued --json databaseId -q '.[].databaseId'); do
+            gh run cancel -R "$GITHUB_REPOSITORY" "$id" || true
+          done
+          sleep 8
+          git pull -q --rebase origin "${GITHUB_REF_NAME}" || true
+          python -m superautovid bot-poll
 
       - name: Notify Telegram that video generation is starting
         continue-on-error: true
@@ -96,36 +131,6 @@ jobs:
             python -m superautovid next
           fi
 
-      - name: Wait for the Telegram review reply (upload right away)
-        if: success()
-        continue-on-error: true
-        timeout-minutes: 50
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
-          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          TOPIC: ${{ inputs.topic }}
-          STYLE: ${{ inputs.style }}
-        run: |
-          if [ -z "$(find out -name meta.json | head -n 1)" ]; then
-            echo "No new video, nothing to wait for"; exit 0
-          fi
-          python -m superautovid bot-poll --minutes 45
-
       - name: Stage the result
         if: always()
         run: |
@@ -166,6 +171,18 @@ jobs:
             echo "push attempt ${attempt} failed, retrying"
             sleep 5
           done
+
+      - name: Start the review listener (uploads as soon as you reply)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ "$(python -m superautovid bot-poll --has-waiting)" = "yes" ]; then
+            gh workflow run review-listener.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
+            echo "review listener started"
+          fi
 
       - name: Notify Telegram about workflow failure
         if: failure()

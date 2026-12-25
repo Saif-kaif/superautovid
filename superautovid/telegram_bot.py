@@ -14,6 +14,7 @@ that file after every run, so the render job and the polling job share the same
 pending/uploaded records.
 """
 import hashlib
+import os
 import pathlib
 import tempfile
 import time
@@ -40,13 +41,35 @@ class WebhookActive(Exception):
     pass
 
 
+class PollConflict(Exception):
+    """Another getUpdates reader (a second workflow run) is polling right now."""
+
+
+def recent_pending(state, hours=20):
+    """Review videos sent in the last `hours` that are still waiting for an upload reply."""
+    now = time.time()
+    return [k for k, v in state.get("pending", {}).items()
+            if isinstance(v, dict) and now - v.get("sent_at", 0) < hours * 3600]
+
+
+def _commit_state():
+    """Save state/ to the repository right away (listener runs can be cancelled later)."""
+    import subprocess
+    script = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "commit_state.sh"
+    if script.exists() and os.environ.get("GITHUB_ACTIONS"):
+        r = subprocess.run(["bash", str(script)], capture_output=True, text=True)
+        log("state saved to the repository" if r.returncode == 0 else f"state save failed: {r.stderr[-300:]}")
+
+
 def _api(token, method, **kwargs):
     response = requests.post(
         f"https://api.telegram.org/bot{token}/{method}", timeout=120, **kwargs
     )
     data = response.json()
     if response.status_code == 409 and method == "getUpdates":
-        raise WebhookActive("a Telegram webhook (Cloudflare worker) is handling messages")
+        if "webhook" in str(data.get("description", "")).lower():
+            raise WebhookActive("a Telegram webhook (Cloudflare worker) is handling messages")
+        raise PollConflict(data.get("description", "another getUpdates request is running"))
     if not response.ok:
         description = data.get("description", response.reason)
         raise RuntimeError(f"Telegram {method} failed ({response.status_code}): {description}")
@@ -300,7 +323,7 @@ def _handle_message(message, token, cfg, state):
     _publish(token, chat_id, message, pending, file_id, cfg, state, unique_id)
 
 
-def poll(config_path=None, watch=False, minutes=0):
+def poll(config_path=None, watch=False, minutes=0, until_reviewed=False):
     """minutes > 0: keep listening for that long (stops early once a video was uploaded or
     rejected). Used right after a video is made, because GitHub runs the 5-minute bot schedule
     late or not at all, so an 'upload' reply could otherwise wait for hours."""
@@ -312,6 +335,9 @@ def poll(config_path=None, watch=False, minutes=0):
     start_marks = (len(state.get("uploaded", {})), len(state.get("pending", {})))
     log("Telegram bot started" + (f" (listening up to {minutes} min)" if deadline else
                                   " (watch mode)" if watch else " (single pass)"))
+    if until_reviewed and not recent_pending(state):
+        log("no review video is waiting for a reply")
+        until_reviewed = "done"
     while True:
         wait = 50 if watch else 0
         if deadline is not None:
@@ -333,6 +359,18 @@ def poll(config_path=None, watch=False, minutes=0):
         except WebhookActive as exc:
             log(f"polling not needed: {exc}")
             return
+        except PollConflict as exc:
+            if deadline is None:
+                log(f"another bot run is already listening: {exc}")
+                return
+            time.sleep(10)
+            continue
+        except (requests.RequestException, ValueError) as exc:
+            if deadline is None:
+                raise
+            log(f"Telegram not reachable, retrying: {str(exc)[:120]}")
+            time.sleep(15)
+            continue
         for update in updates:
             state["offset"] = max(state["offset"], update["update_id"])
             message = update.get("message")
@@ -358,9 +396,16 @@ def poll(config_path=None, watch=False, minutes=0):
                                                 "allowed_updates": '["message"]'})
             except Exception as exc:
                 log(f"could not confirm Telegram updates: {exc}")
+        if updates and deadline is not None:
+            _commit_state()
         if not watch:
             break
-        if deadline is not None and updates and (
+        if until_reviewed == "done":
+            break
+        if until_reviewed and not recent_pending(state):
+            log("every new review video is answered, stop listening")
+            break
+        if not until_reviewed and deadline is not None and updates and (
                 len(state.get("uploaded", {})) > start_marks[0]
                 or len(state.get("pending", {})) < start_marks[1]):
             log("review answered, stop listening")

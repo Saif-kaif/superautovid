@@ -12,6 +12,7 @@ Both jobs must persist this file (the GitHub workflows commit it back to the rep
 Without that shared file the bot cannot match an "upload" reply to the review video.
 """
 import os
+import time
 import pathlib
 
 import requests
@@ -126,6 +127,7 @@ def telegram(out_dir, text_extra="", remaining=None):
         "topic": meta.get("topic", ""),
         "dir": str(out_dir),
         "video_file_id": (message.get("video") or {}).get("file_id"),
+        "sent_at": int(time.time()),
     }
     _save(state)
     count = remaining_scripts() if remaining is None else remaining

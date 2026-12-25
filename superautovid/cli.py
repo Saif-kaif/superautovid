@@ -183,6 +183,10 @@ def main():
                    help="keep long-polling (local use); default is a single pass for GitHub Actions")
     b.add_argument("--minutes", type=float, default=0,
                    help="listen for replies this many minutes (stops early after an upload/reject)")
+    b.add_argument("--until-reviewed", action="store_true",
+                   help="with --minutes: stop once every review video sent in the last 20 h is answered")
+    b.add_argument("--has-waiting", action="store_true",
+                   help="print yes/no: is a review video from the last 20 h still waiting?")
 
     u = sub.add_parser("bot-update", help="process one Telegram webhook update")
     u.add_argument("--update-json", required=True)
@@ -274,7 +278,12 @@ def main():
 
     elif a.cmd == "bot-poll":
         from .telegram_bot import poll
-        poll(a.config, watch=a.watch, minutes=a.minutes)
+        if a.has_waiting:
+            from .telegram_bot import recent_pending
+            from .notify import _state
+            print("yes" if recent_pending(_state()) else "no")
+        else:
+            poll(a.config, watch=a.watch, minutes=a.minutes, until_reviewed=a.until_reviewed)
 
     elif a.cmd == "bot-update":
         from .telegram_bot import process_update

@@ -12,7 +12,7 @@ video:
   width: 1080
   height: 1920
   fps: 30
-  scene_padding: 0.35
+  scene_padding: 0.25
   end_card_seconds: 2.5
   music: ""
   music_volume: 0.08

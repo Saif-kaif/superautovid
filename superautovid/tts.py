@@ -417,6 +417,53 @@ def _tail_burst_start(wav, end, look=0.35):
     return None
 
 
+def _squeeze_pauses(wav_in, wav_out, max_gap=0.45, keep=0.30, thresh_db=-40):
+    """Gemini sometimes stops for 1-2 s in the middle of a sentence. Shorten every silent stretch
+    longer than `max_gap` seconds to `keep` seconds (with short crossfades, so no clicks).
+    Returns the number of seconds removed."""
+    import numpy as np, wave
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav_in), "-f", "s16le", "-ac", "1",
+                          "-ar", "24000", "-"], capture_output=True).stdout
+    x = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+    sr, win = 24000, 480                                   # 20 ms windows
+    n = len(x) // win
+    if n < 10:
+        pathlib.Path(wav_out).write_bytes(pathlib.Path(wav_in).read_bytes()); return 0.0
+    rms = np.sqrt(np.mean(x[:n * win].reshape(n, win) ** 2, axis=1) + 1e-12)
+    quiet = 20 * np.log10(rms) < thresh_db
+    pieces, last, removed = [], 0, 0.0
+    fade = int(0.015 * sr)
+    k = 0
+    while k < n:
+        if quiet[k]:
+            j = k
+            while j < n and quiet[j]:
+                j += 1
+            if (j - k) * win / sr > max_gap and k > 0 and j < n:   # only pauses inside the speech
+                half = int(keep * sr / 2)
+                a_end = k * win + half                  # keep the start of the pause...
+                b_start = j * win - half                # ...and its end
+                pieces.append(x[last:a_end].copy())
+                last = b_start
+                removed += (b_start - a_end) / sr
+            k = j
+        else:
+            k += 1
+    pieces.append(x[last:].copy())
+    for i in range(1, len(pieces)):                     # crossfade every join
+        a, b = pieces[i - 1], pieces[i]
+        f = min(fade, len(a), len(b))
+        if f > 1:
+            r = np.linspace(0, 1, f, dtype=np.float32)
+            b[:f] = a[-f:] * (1 - r) + b[:f] * r
+            pieces[i - 1] = a[:-f]
+    y = np.concatenate(pieces)
+    with wave.open(str(wav_out), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes())
+    return removed
+
+
 def synthesize_batch(texts, outs, cfg):
     """All scene narrations in one Gemini TTS request (saves the tiny free daily quota), then the audio is
     cut at the pauses between scenes. Returns [(path, duration, None)]; raises so the caller can fall back."""
@@ -465,11 +512,24 @@ def synthesize_batch(texts, outs, cfg):
     results = []
     for i, out in enumerate(outs):
         a, b = bounds[i], bounds[i + 1]
+        cut = pathlib.Path(out).with_suffix(".cut.wav")
+        tight = pathlib.Path(out).with_suffix(".tight.wav")
         run(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-to", f"{b:.3f}", "-i", wav,
              "-af", "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,"
                     "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,"
-                    "afade=t=in:d=0.04,areverse,afade=t=in:d=0.012",      # soft edges: no clicks at cuts
+                    "areverse", cut])
+        try:
+            gone = _squeeze_pauses(cut, tight)
+            if gone > 0.05:
+                log(f"TTS: scene {i + 1}: shortened long pauses by {gone:.2f}s")
+        except Exception as exc:
+            log(f"TTS: pause shortening skipped: {exc}")
+            tight = cut
+        run(["ffmpeg", "-y", "-v", "error", "-i", tight,
+             "-af", "afade=t=in:d=0.04,areverse,afade=t=in:d=0.012,areverse",   # soft edges: no clicks
              "-codec:a", "libmp3lame", "-q:a", "3", out])
+        for tmp in (cut, pathlib.Path(out).with_suffix(".tight.wav")):
+            tmp.unlink(missing_ok=True)
         if i == len(outs) - 1:                     # gentle ending: no hard stop on the last word
             soft = pathlib.Path(out).with_suffix(".soft.mp3")
             d = media_duration(out)
