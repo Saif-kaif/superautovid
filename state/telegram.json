@@ -1,5 +1,5 @@
 {
-  "offset": 774655743,
+  "offset": 774655744,
   "pending": {
     "46": {
       "title": "ইন্টারনেট কীভাবে কাজ করে? সমুদ্রের নিচে তারের গোপন রহস্য",
@@ -93,28 +93,6 @@
       "description": "🎙 কণ্ঠ: gemini",
       "tags": [],
       "topic": "গাছেরা কি মাটির নিচে কথা বলতে পারে? উড ওয়াইড ওয়েবের রহস্য"
-    },
-    "138": {
-      "title": "হ্যাকাররা যেভাবে আপনার পাসওয়ার্ড চুরি করে এবং বাঁচার সঠিক উপায়",
-      "description": "এই ভিডিওতে জানুন ব্রুট ফোর্স ও ফিশিং অ্যাটাক থেকে বাঁচার কার্যকর কৌশল। আপনার অনলাইন অ্যাকাউন্ট সুরক্ষিত রাখতে টু-ফ্যাক্টর অথেন্টিকেশন এবং পাসফ্রেজের গুরুত্ব বুঝুন।\n\n#CyberSecurity #TechTips #HackingAwareness #Bengali #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- FTC Phishing Guide https://www.ftc.gov/business-guidance/resources/how-protect-your-business-phishing\n- Kaspersky Brute Force Definition https://www.kaspersky.com/resource-center/definitions/brute-force-attack\n- FBI Passphrase Advice https://www.fbi.gov/contact-us/field-offices/oregon/news/fbi-oregon-tech-tuesday-passphrases",
-      "tags": [
-        "Password Security",
-        "Cyber Security tips",
-        "Bengali Tech",
-        "পাসওয়ার্ড হ্যাক",
-        "Hacking Protection",
-        "Phishing Attack",
-        "Two Factor Authentication",
-        "Cyber Awareness",
-        "সাইবার নিরাপত্তা",
-        "Brute Force Attack",
-        "Data Privacy",
-        "Password Manager"
-      ],
-      "topic": "হ্যাকাররা কীভাবে পাসওয়ার্ড চুরি করে, আর কীভাবে বাঁচবেন",
-      "dir": "/home/runner/work/superautovid/superautovid/out/2026-12-25-হ্যাকাররা-কীভাবে-পাসওয়ার্ড-চুরি-করে-আর-",
-      "video_file_id": "BAACAgUAAxkDAAOKay4GAffEa8YzdfMIDkbYS6sLoYcAApUkAAIhiXFVKXE_8Hhngt49BA",
-      "sent_at": 1798178305
     }
   },
   "uploaded": {
@@ -198,6 +176,12 @@
     },
     "204c1b519382775d176996ea17e08fc30bb6f820b542dd9b67ed30285cfe4f89": {
       "youtube": "https://youtube.com/shorts/Axnzg9pakF4"
+    },
+    "AgADlSQAAiGJcVU": {
+      "youtube": "https://youtube.com/shorts/6X9kOLf28-A"
+    },
+    "6faedb85171bd2910d69b71f890cc8ef7774efa23e62dce9fcf705f3b5770145": {
+      "youtube": "https://youtube.com/shorts/6X9kOLf28-A"
     }
   },
   "ignore_before": 1797632388
