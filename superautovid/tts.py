@@ -475,12 +475,36 @@ def synthesize_batch(texts, outs, cfg):
     parts = [_end(t) for t in texts[:-1]] + [texts[-1].strip().rstrip("…").rstrip(".") or texts[-1].strip()]
     script = "\n\n".join(parts)
     _gemini_wav(script, wav, cfg)          # paragraph breaks alone give the pauses used for splitting
+    script_chars = sum(_nchars(t) for t in texts)
+    words = None
+    try:
+        words = _groq_words(wav)
+    except (Exception, SystemExit) as e:
+        log(f"Whisper transcription failed: {str(e)[:160]}")
+    # Gemini sometimes stops reading part-way (the audio ends early). Then the video cannot be made
+    # from it, so ask Gemini once more and keep whichever reading is complete.
+    if words is not None:
+        heard = sum(_nchars(w[2]) for w in words)
+        if heard < 0.75 * script_chars:
+            log(f"TTS: Gemini stopped early (read about {100 * heard // max(script_chars, 1)}% of the script), asking again")
+            retry = work / "narration_retry.wav"
+            try:
+                _gemini_wav(script, retry, cfg)
+                words2 = _groq_words(retry)
+                heard2 = sum(_nchars(w[2]) for w in words2)
+                log(f"TTS: second reading covers about {100 * heard2 // max(script_chars, 1)}%")
+                if heard2 > heard:
+                    retry.replace(wav)
+                    words = words2
+            except (Exception, SystemExit) as e:
+                log(f"TTS: second Gemini reading failed: {str(e)[:160]}")
     total = media_duration(wav)
     weights = [max(len(t.strip()), 1) for t in texts]
     cuts = None
     speech_end = None
     try:                                   # 1st choice: real word timings from Whisper
-        words = _groq_words(wav)
+        if words is None:
+            raise RuntimeError("no Whisper words")
         speech_end = max(w[1] for w in words)
         cuts = _asr_cuts(words, _silences(wav, -35, 0.08), total, texts)
         log("TTS batch split: using Whisper word timings")
