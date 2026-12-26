@@ -60,6 +60,7 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          GH_TOKEN: ${{ github.token }}
         run: python -m superautovid bot-poll
 
       - name: Commit Telegram state
@@ -96,14 +97,14 @@ jobs:
             fi
           fi
 
-      - name: Start the review listener if a video is still waiting
+      - name: Start the Telegram listener if it is not running
         if: steps.listener.outputs.running == '0'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
-          if [ "$(python -m superautovid bot-poll --has-waiting)" = "yes" ]; then
+          busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow daily.yml --json status -q '[.[] | select(.status != "completed")] | length')
+          if [ "${busy:-0}" = "0" ]; then
             gh workflow run review-listener.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
           fi
 

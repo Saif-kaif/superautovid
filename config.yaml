@@ -122,3 +122,5 @@ telegram:
   show_remaining: true
   # The GitHub Actions workflow polls every 5 minutes (the minimum cron interval).
   poll_minutes: 5
+  # false: when the topic list is used up, ask on Telegram for a new topic instead of inventing one
+  auto_topics: false

@@ -1,8 +1,8 @@
 name: Review listener
 
-# Started after each video is sent to Telegram. Listens for your "upload" reply and uploads at once
-# (GitHub runs the 5-minute bot schedule late or not at all). Each run listens up to 5.5 h and
-# starts the next one while a review video from the last 20 hours is still unanswered.
+# The Telegram bot's ear: always listening, so "upload", "create video", /list ... are answered at once
+# (GitHub runs the 5-minute bot schedule hours late). Each run listens up to 5.5 h, then starts the
+# next one. A video run pauses it while working and starts it again afterwards.
 on:
   workflow_dispatch:
 
@@ -29,7 +29,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      - name: Listen for the upload reply
+      - name: Listen for Telegram messages
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -50,15 +50,16 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           TOPIC: ${{ inputs.topic }}
           STYLE: ${{ inputs.style }}
+          GH_TOKEN: ${{ github.token }}
         timeout-minutes: 335
-        run: python -m superautovid bot-poll --minutes 330 --until-reviewed --stop-at-slot
+        run: python -m superautovid bot-poll --minutes 330 --stop-at-slot
 
       - name: Save state
         if: always()
         run: bash scripts/commit_state.sh
 
-      - name: Keep listening if a video is still waiting
-        if: success()
+      - name: Keep listening
+        if: success() || failure()
         env:
           GH_TOKEN: ${{ github.token }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -67,7 +68,7 @@ jobs:
           if [ "$(python3 scripts/slot.py due)" = "yes" ]; then
             gh workflow run daily.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
             echo "video time: daily video started (it restarts this listener afterwards)"
-          elif [ "$(python -m superautovid bot-poll --has-waiting)" = "yes" ]; then
+          else
             gh workflow run review-listener.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
             echo "next listener started"
           fi

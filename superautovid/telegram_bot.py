@@ -22,7 +22,7 @@ import time
 import requests
 
 from . import publish
-from .cli import add_script, pending_script_count
+from .cli import add_script, pending_script_count, remaining_topics
 from .notify import _save, _send, _state
 from .util import env, load_config, log, read_json
 
@@ -31,10 +31,90 @@ HELP = (
     "(Facebook চালু থাকলে সেখানেও)।\n"
     "একটিই ভিডিও অপেক্ষা করলে শুধু upload লিখলেও হবে।\n"
     "You may also reply with a replacement video file.\n"
-    "/add <topic> - queue a script\n"
-    "/remaining - show pending scripts\n"
-    "/help - show this message"
+    "\n🎬 create video (বা /create) - এখনই তালিকার পরের বিষয়ে ভিডিও বানাবে\n"
+    "/create <বিষয়> - এই বিষয়ে এখনই ভিডিও বানাবে\n"
+    "/create <নম্বর> - তালিকার ওই নম্বরের বিষয়ে ভিডিও বানাবে\n"
+    "/list - বাকি বিষয়ের তালিকা\n"
+    "/add <বিষয়> - তালিকায় বিষয় যোগ করবে\n"
+    "/remaining - কয়টা বিষয় বাকি\n"
+    "/help - এই বার্তা"
 )
+
+_CREATE_WORDS = ("/create", "create", "/make", "make", "/video", "video", "ভিডিও", "বানাও", "তৈরি")
+
+
+def _create_request(text):
+    """('create', argument) if the message asks for a video now, else None.
+    Accepts: create video | create | /create <topic or number> | make video | ভিডিও বানাও ..."""
+    words = text.split()
+    if not words:
+        return None
+    first = words[0].casefold().split("@", 1)[0]
+    if first not in _CREATE_WORDS:
+        return None
+    rest = words[1:]
+    while rest and rest[0].casefold() in ("video", "videos", "a", "ভিডিও", "বানাও", "তৈরি", "করো", "now"):
+        rest = rest[1:]
+    if first in ("video", "ভিডিও", "বানাও", "তৈরি") and rest:
+        return None                       # ordinary sentence starting with "video ..." is not a command
+    return " ".join(rest).strip()
+
+
+def _gh(method, path, **kw):
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if not token or not repo:
+        raise RuntimeError("এখান থেকে GitHub-এ ভিডিও শুরু করা যাচ্ছে না (GH_TOKEN নেই)")
+    r = requests.request(method, f"https://api.github.com/repos/{repo}/{path}", timeout=30,
+                         headers={"Authorization": f"Bearer {token}",
+                                  "Accept": "application/vnd.github+json"}, **kw)
+    if r.status_code >= 300:
+        raise RuntimeError(f"GitHub {r.status_code}: {r.text[:200]}")
+    return r.json() if r.text else {}
+
+
+def _video_busy():
+    for status in ("in_progress", "queued"):
+        runs = _gh("GET", f"actions/workflows/daily.yml/runs?status={status}&per_page=5")
+        if runs.get("total_count"):
+            return True
+    return False
+
+
+def _start_video(token, chat_id, state, topic=None, style="explainer"):
+    if _video_busy():
+        _send(token, chat_id, "⏳ একটা ভিডিও এখন তৈরি হচ্ছে। শেষ হলে টেলিগ্রামে পাঠাব, তারপর আবার create লিখুন।")
+        return
+    inputs = {"topic": topic, "style": style} if topic else {}
+    _gh("POST", "actions/workflows/daily.yml/dispatches",
+        json={"ref": os.environ.get("GITHUB_REF_NAME", "main"), "inputs": inputs})
+    state.pop("awaiting_topic", None)
+    label = topic or (remaining_topics() or [(None, "")])[0][1]
+    _send(token, chat_id, f"🎬 ভিডিও বানানো শুরু হচ্ছে: {label}\nপ্রায় ১৫–২০ মিনিটে রিভিউ ভিডিও পাঠাব।")
+
+
+def _handle_create(arg, token, chat_id, state):
+    left = remaining_topics()
+    if not arg:
+        if left:
+            _start_video(token, chat_id, state)
+        else:
+            state["awaiting_topic"] = True
+            _send(token, chat_id, "📭 তালিকায় আর কোনো বিষয় বাকি নেই।\n"
+                                  "নতুন বিষয়টা লিখে পাঠান (যেমন: চাঁদের দাগ কেন হয়), আমি সঙ্গে সঙ্গে ভিডিও বানানো শুরু করব।")
+        return
+    if arg.isdigit() or (arg and all(ch in "০১২৩৪৫৬৭৮৯" for ch in arg)):
+        n = int(arg.translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")))
+        if not 1 <= n <= len(left):
+            _send(token, chat_id, f"তালিকায় {len(left)}টা বিষয় আছে। /list লিখে নম্বর দেখে নিন।")
+            return
+        style, topic = left[n - 1]
+        _start_video(token, chat_id, state, topic, style)
+        return
+    if len(arg) > 300:
+        _send(token, chat_id, "বিষয়টা ৩০০ অক্ষরের মধ্যে লিখুন।")
+        return
+    _start_video(token, chat_id, state, arg, "explainer")
 
 
 class WebhookActive(Exception):
@@ -254,6 +334,24 @@ def _handle_message(message, token, cfg, state):
 
     if command in ("/start", "start", "/help", "help"):
         _send(token, chat_id, HELP)
+        return
+    if command in ("/list", "list", "তালিকা", "/topics", "topics"):
+        left = remaining_topics()
+        if not left:
+            _send(token, chat_id, "📭 তালিকায় কোনো বিষয় বাকি নেই। create লিখে নতুন বিষয় দিন।")
+        else:
+            lines = [f"{i}. {t}" for i, (_, t) in enumerate(left[:40], 1)]
+            more = f"\n…আরও {len(left) - 40}টা" if len(left) > 40 else ""
+            _send(token, chat_id, f"বাকি বিষয় ({len(left)}টা):\n" + "\n".join(lines) + more +
+                  "\n\nকোনোটা এখনই চাইলে লিখুন: /create <নম্বর>")
+        return
+    create_arg = _create_request(text)
+    if create_arg is not None:
+        _handle_create(create_arg, token, chat_id, state)
+        return
+    if state.get("awaiting_topic") and text and not text.startswith("/") \
+            and command not in ("upload", "/upload") and not message.get("reply_to_message"):
+        _handle_create(text, token, chat_id, state)
         return
     if command in ("/remaining", "/remaning", "remaining", "remaning", "/queue", "queue"):
         _send(token, chat_id, f"বাকি স্ক্রিপ্ট: {pending_script_count()}")

@@ -126,6 +126,25 @@ def next_topic(topics_file):
     return None, None
 
 
+def remaining_topics(topics_file=ROOT / "topics.txt"):
+    """Every not-yet-made topic, in the order videos will be made: [(style, topic), ...]."""
+    out = []
+    for item in _queued_scripts():
+        if not item.get("done") and not _already_made(item["topic"]):
+            out.append((item.get("style", "explainer"), item["topic"]))
+    for line in pathlib.Path(topics_file).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        style, _, topic = line.partition("|")
+        style, topic = style.strip(), topic.strip()
+        if style not in ("explainer", "timeline3d"):
+            style, topic = "explainer", line
+        if not _already_made(topic) and all(t != topic for _, t in out):
+            out.append((style, topic))
+    return out
+
+
 def mark_done(topic, style, out_dir):
     d = _done()
     d.append({"topic": topic, "style": style, "dir": str(out_dir),
@@ -236,6 +255,16 @@ def main():
 
     elif a.cmd == "next":
         style, topic = next_topic(a.topics)
+        if not topic and not cfg.get("telegram", {}).get("auto_topics", False):
+            log("topic list used up; asking the owner on Telegram")
+            st = notify._state()
+            st["awaiting_topic"] = True
+            notify._save(st)
+            notify.telegram_message(
+                "📭 তালিকায় আর কোনো বিষয় বাকি নেই, তাই ভিডিও বানানো হয়নি।\n"
+                "নতুন বিষয়টা এখানে লিখে পাঠান (যেমন: চাঁদের দাগ কেন হয়), আমি সঙ্গে সঙ্গে ভিডিও বানানো শুরু করব।\n"
+                "একসঙ্গে অনেক বিষয় দিতে চাইলে প্রতিটা আলাদা করে /add <বিষয়> লিখুন।")
+            return
         if not topic:
             try:
                 from . import script_gen

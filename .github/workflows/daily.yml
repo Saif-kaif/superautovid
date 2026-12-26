@@ -39,6 +39,7 @@ jobs:
         env:
           TOPIC: ${{ inputs.topic }}
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git pull -q --rebase origin "${GITHUB_REF_NAME}" || true
           if [ -n "$TOPIC" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -49,6 +50,8 @@ jobs:
           else
             echo "A video was already made for the latest time slot; skipping this late trigger."
             echo "go=false" >> "$GITHUB_OUTPUT"
+            n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow review-listener.yml --status in_progress --json databaseId -q 'length')
+            [ "${n:-0}" = "0" ] && gh workflow run review-listener.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}" || true
           fi
 
   make-video:
@@ -198,17 +201,14 @@ jobs:
             sleep 5
           done
 
-      - name: Start the review listener (uploads as soon as you reply)
+      - name: Start the Telegram listener again
         if: always()
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
-          if [ "$(python -m superautovid bot-poll --has-waiting)" = "yes" ]; then
-            gh workflow run review-listener.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
-            echo "review listener started"
-          fi
+          gh workflow run review-listener.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
+          echo "review listener started"
 
       - name: Notify Telegram about workflow failure
         if: failure()
