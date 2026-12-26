@@ -27,7 +27,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # GitHub runs scheduled workflows hours late (or skips them). This job decides whether a video is
+  # really due (scripts/slot.py), so a late or repeated trigger never makes an extra video.
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      go: ${{ steps.d.outputs.go }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: d
+        env:
+          TOPIC: ${{ inputs.topic }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          git pull -q --rebase origin "${GITHUB_REF_NAME}" || true
+          if [ -n "$TOPIC" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$EVENT" = "workflow_dispatch" ] || [ "$(python3 scripts/slot.py due)" = "yes" ]; then
+            python3 scripts/slot.py mark
+            bash scripts/commit_state.sh || true
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A video was already made for the latest time slot; skipping this late trigger."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+
   make-video:
+    needs: check
+    if: needs.check.outputs.go == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:

@@ -51,7 +51,7 @@ jobs:
           TOPIC: ${{ inputs.topic }}
           STYLE: ${{ inputs.style }}
         timeout-minutes: 335
-        run: python -m superautovid bot-poll --minutes 330 --until-reviewed
+        run: python -m superautovid bot-poll --minutes 330 --until-reviewed --stop-at-slot
 
       - name: Save state
         if: always()
@@ -64,7 +64,10 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           git pull -q --rebase origin "${GITHUB_REF_NAME}" || true
-          if [ "$(python -m superautovid bot-poll --has-waiting)" = "yes" ]; then
+          if [ "$(python3 scripts/slot.py due)" = "yes" ]; then
+            gh workflow run daily.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
+            echo "video time: daily video started (it restarts this listener afterwards)"
+          elif [ "$(python -m superautovid bot-poll --has-waiting)" = "yes" ]; then
             gh workflow run review-listener.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
             echo "next listener started"
           fi

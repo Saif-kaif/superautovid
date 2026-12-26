@@ -185,6 +185,8 @@ def main():
                    help="listen for replies this many minutes (stops early after an upload/reject)")
     b.add_argument("--until-reviewed", action="store_true",
                    help="with --minutes: stop once every review video sent in the last 20 h is answered")
+    b.add_argument("--stop-at-slot", action="store_true",
+                   help="with --minutes: stop when a video time slot is due (see scripts/slot.py)")
     b.add_argument("--has-waiting", action="store_true",
                    help="print yes/no: is a review video from the last 20 h still waiting?")
 
@@ -283,7 +285,8 @@ def main():
             from .notify import _state
             print("yes" if recent_pending(_state()) else "no")
         else:
-            poll(a.config, watch=a.watch, minutes=a.minutes, until_reviewed=a.until_reviewed)
+            poll(a.config, watch=a.watch, minutes=a.minutes, until_reviewed=a.until_reviewed,
+                 stop_at_slot=a.stop_at_slot)
 
     elif a.cmd == "bot-update":
         from .telegram_bot import process_update

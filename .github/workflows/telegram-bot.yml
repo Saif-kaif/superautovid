@@ -82,6 +82,20 @@ jobs:
             sleep 5
           done
 
+      - name: Start a missed video (GitHub runs the daily schedule hours late)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git pull -q --rebase origin "${GITHUB_REF_NAME}" || true
+          if [ "$(python3 scripts/slot.py due)" = "yes" ]; then
+            busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow daily.yml --json status -q '[.[] | select(.status != "completed")] | length')
+            if [ "${busy:-0}" = "0" ]; then
+              gh workflow run daily.yml -R "$GITHUB_REPOSITORY" --ref "${GITHUB_REF_NAME}"
+              echo "missed video time: daily video started"
+            fi
+          fi
+
       - name: Start the review listener if a video is still waiting
         if: steps.listener.outputs.running == '0'
         continue-on-error: true

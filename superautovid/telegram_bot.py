@@ -52,6 +52,18 @@ def recent_pending(state, hours=20):
             if isinstance(v, dict) and now - v.get("sent_at", 0) < hours * 3600]
 
 
+def _slot_due():
+    try:
+        import importlib.util
+        path = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "slot.py"
+        spec = importlib.util.spec_from_file_location("slot", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.due()
+    except Exception:
+        return False
+
+
 def _commit_state():
     """Save state/ to the repository right away (listener runs can be cancelled later)."""
     import subprocess
@@ -323,7 +335,7 @@ def _handle_message(message, token, cfg, state):
     _publish(token, chat_id, message, pending, file_id, cfg, state, unique_id)
 
 
-def poll(config_path=None, watch=False, minutes=0, until_reviewed=False):
+def poll(config_path=None, watch=False, minutes=0, until_reviewed=False, stop_at_slot=False):
     """minutes > 0: keep listening for that long (stops early once a video was uploaded or
     rejected). Used right after a video is made, because GitHub runs the 5-minute bot schedule
     late or not at all, so an 'upload' reply could otherwise wait for hours."""
@@ -401,6 +413,9 @@ def poll(config_path=None, watch=False, minutes=0, until_reviewed=False):
         if not watch:
             break
         if until_reviewed == "done":
+            break
+        if stop_at_slot and _slot_due():
+            log("video time has come, stop listening so the next video can start")
             break
         if until_reviewed and not recent_pending(state):
             log("every new review video is answered, stop listening")
