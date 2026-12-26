@@ -80,6 +80,9 @@ class _Fail:
         return {}
 
 
+_SLOW = set()     # models that timed out in this run: skipped from then on (saves 3+ minutes each)
+
+
 def _gem_post(model, body, key):
     """One call. Short per-minute rate limits are waited out; hard quota errors and timeouts return at once
     (the caller then tries the next option). Rejected optional settings (thinking) are dropped and retried."""
@@ -89,9 +92,8 @@ def _gem_post(model, body, key):
         try:
             r = requests.post(f"{_GEM}/models/{model}:generateContent", params={"key": key}, json=body, timeout=timeout)
         except requests.exceptions.RequestException as e:
-            log(f"Gemini {model}: {type(e).__name__} (no answer within {timeout[1]}s)")
-            if attempt == 0:
-                continue                                  # one more try, then give up on this model
+            log(f"Gemini {model}: {type(e).__name__} (no answer within {timeout[1]}s), using another model")
+            _SLOW.add(model)
             return _Fail(f"{type(e).__name__}: {str(e)[:150]}")
         if r.status_code == 400 and "thinking" in r.text.lower() and "thinkingConfig" in body["generationConfig"]:
             log("model rejects thinkingConfig, removing it")
@@ -122,6 +124,13 @@ def _gemini(cfg, system, user, search, max_tokens):
     errors, i = [], 0
     while i < len(models):
         model = models[i]
+        if model in _SLOW and i + 1 < len(models) + (0 if discovered else 1):
+            if not discovered and i == len(models) - 1:
+                models += [m for m in _gemini_candidates(key) if m not in models]
+                discovered = True
+            if i + 1 < len(models):
+                i += 1
+                continue
         for use_search in ([True, False] if search and not cfg["llm"].get("_no_search") else [False]):
             body = {
                 "systemInstruction": {"parts": [{"text": system}]},
