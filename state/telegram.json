@@ -93,6 +93,28 @@
       "description": "🎙 কণ্ঠ: gemini",
       "tags": [],
       "topic": "গাছেরা কি মাটির নিচে কথা বলতে পারে? উড ওয়াইড ওয়েবের রহস্য"
+    },
+    "172": {
+      "title": "ডেটাবেস ইনডেক্স কীভাবে কাজ করে? বি-ট্রি এবং সূচিপত্রের সহজ ব্যাখ্যা",
+      "description": "বইয়ের সূচিপত্রের উদাহরণের মাধ্যমে ডেটাবেস ইনডেক্সিং এবং ফুল টেবিল স্ক্যানের পার্থক্য শিখুন। ক্লাস্টার্ড বনাম নন-ক্লাস্টার্ড ইনডেক্সের কাজের পদ্ধতি এই ভিডিওতে সহজভাবে বোঝানো হয়েছে।\n\n#Database #SoftwareEngineering #CodingBengali #Backend #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- MySQL 8.0 Optimization Indexes https://dev.mysql.com/doc/refman/8.0/en/optimization-indexes.html\n- PostgreSQL Indexes Introduction https://www.postgresql.org/docs/current/indexes-intro.html\n- B-Tree Algorithm Princeton https://algs4.cs.princeton.edu/62btree/\n- Microsoft Clustered and Nonclustered Indexes Described https://learn.microsoft.com/en-us/sql/relational-databases/indexes/clustered-and-nonclustered-indexes-described",
+      "tags": [
+        "Database Indexing",
+        "Database Indexing in Bengali",
+        "B-Tree Indexing",
+        "Full Table Scan",
+        "Clustered vs Non-Clustered Index",
+        "Database Optimization",
+        "SQL Indexing Explained",
+        "ডেটাবেস ইনডেক্সিং",
+        "সফটওয়্যার ইঞ্জিনিয়ারিং",
+        "Database Management System",
+        "Backend Development",
+        "Computer Science Bengali"
+      ],
+      "topic": "ডেটাবেস ইনডেক্স কীভাবে কাজ করে: বইয়ের সূচিপত্রের উদাহরণ",
+      "dir": "/home/runner/work/superautovid/superautovid/out/2026-12-27-025300-ডেটাবেস-ইনডেক্স-কীভাবে-কাজ-করে-বইয়ের-সূ",
+      "video_file_id": "BAACAgUAAxkDAAOsazCBEicV9DnKKG7mqB9R8ZXUWNUAAjQjAAIfgIlV_yVAv_UCAAHJPQQ",
+      "sent_at": 1798340882
     }
   },
   "uploaded": {
