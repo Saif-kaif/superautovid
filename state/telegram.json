@@ -1,5 +1,5 @@
 {
-  "offset": 774655758,
+  "offset": 774655759,
   "pending": {
     "46": {
       "title": "ইন্টারনেট কীভাবে কাজ করে? সমুদ্রের নিচে তারের গোপন রহস্য",
@@ -93,28 +93,6 @@
       "description": "🎙 কণ্ঠ: gemini",
       "tags": [],
       "topic": "গাছেরা কি মাটির নিচে কথা বলতে পারে? উড ওয়াইড ওয়েবের রহস্য"
-    },
-    "200": {
-      "title": "চাঁদে মানুষের প্রথম পদক্ষেপ: অ্যাপোলো ১১ মিশনের রোমাঞ্চকর ইতিহাস",
-      "description": "১৯৬৯ সালে নীল আর্মস্ট্রং ও তার দলের চন্দ্রাভিযানের সম্পূর্ণ টাইমলাইন জানুন। স্যাটার্ন ভি রকেট থেকে শুরু করে পৃথিবীতে ফিরে আসা পর্যন্ত সব তথ্য এখানে দেওয়া হয়েছে।\n\n#MoonLanding #SpaceHistory #Apollo11 #মহাকাশ #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- NASA Apollo 11 Mission Overview https://www.nasa.gov/mission_pages/apollo/missions/apollo11.html\n- Apollo 11 Lunar Surface Journal https://history.nasa.gov/alsj/a11/a11.html",
-      "tags": [
-        "Apollo 11 mission",
-        "Neil Armstrong Bengali",
-        "Moon landing history",
-        "মহাকাশ বিজ্ঞান",
-        "চাঁদে প্রথম মানুষ",
-        "Apollo 11 timeline",
-        "Space exploration",
-        "Buzz Aldrin",
-        "Michael Collins",
-        "অ্যাপোলো ১১",
-        "Saturn V rocket",
-        "Bengali educational shorts"
-      ],
-      "topic": "চাঁদে প্রথম মানুষ: অ্যাপোলো ১১-এর গল্প",
-      "dir": "/home/runner/work/superautovid/superautovid/out/2026-12-28-চাঁদে-প্রথম-মানুষ-অ্যাপোলো-১১-এর-গল্প",
-      "video_file_id": "BAACAgUAAxkDAAPIazKK0uYXS0SsSdflB7xXMrRiek0AAjUlAAKI_5hV9z3TzyZH0MM9BA",
-      "sent_at": 1798474450
     }
   },
   "uploaded": {
@@ -252,6 +230,12 @@
     },
     "3b3e68cf9306a552dee6b9f62e6423a509092e43d29bb572d512f804256157bc": {
       "youtube": "https://youtube.com/shorts/1y6uxI6_0Ag"
+    },
+    "AgADNSUAAoj_mFU": {
+      "youtube": "https://youtube.com/shorts/C39Jnhp8HvM"
+    },
+    "77313ec397c7b235a3e11d1da112ce1d13bed59e312b82fb6c7cdc8fd9d902c6": {
+      "youtube": "https://youtube.com/shorts/C39Jnhp8HvM"
     }
   },
   "ignore_before": 1797632388
