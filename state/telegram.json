@@ -93,6 +93,28 @@
       "description": "🎙 কণ্ঠ: gemini",
       "tags": [],
       "topic": "গাছেরা কি মাটির নিচে কথা বলতে পারে? উড ওয়াইড ওয়েবের রহস্য"
+    },
+    "195": {
+      "title": "পাসওয়ার্ড কেন সরাসরি জমা রাখা হয় না? হ্যাশিং এর আসল রহস্য",
+      "description": "পাসওয়ার্ড হ্যাশ কী এবং এটি কীভাবে হ্যাকারদের হাত থেকে আপনার অ্যাকাউন্ট রক্ষা করে তা জানুন। এনক্রিপশন এবং হ্যাশিংয়ের পার্থক্যসহ সল্টিংয়ের গুরুত্ব ব্যাখ্যা করা হয়েছে এই ভিডিওতে।\n\n#CyberSecurity #Hashing #TechEducation #BengaliTech #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- OWASP Password Hashing https://owasp.org/www-community/Password_Hashing\n- Cloudflare: What is Hashing? https://www.cloudflare.com/learning/access-management/what-is-hashing/\n- Adobe Hack 2013 https://krebsonsecurity.com/2013/11/how-to-read-the-adobe-database-dump/",
+      "tags": [
+        "Password Hashing",
+        "Cyber Security Bengali",
+        "How Hashing Works",
+        "Data Security",
+        "Hashing vs Encryption",
+        "Password Salting",
+        "Cyber Awareness",
+        "SHA-256 Explained",
+        "পাসওয়ার্ড সিকিউরিটি",
+        "সাইবার নিরাপত্তা",
+        "টেকনিক্যাল শিক্ষা",
+        "bcrypt and argon2"
+      ],
+      "topic": "পাসওয়ার্ড হ্যাশ কী এবং কেন পাসওয়ার্ড সরাসরি জমানো হয় না",
+      "dir": "/home/runner/work/superautovid/superautovid/out/2026-12-28-পাসওয়ার্ড-হ্যাশ-কী-এবং-কেন-পাসওয়ার্ড-স",
+      "video_file_id": "BAACAgUAAxkDAAPDazKHNXYMk5cNPmnF3fHPtV1Y0FAAAjQlAAKI_5hVTI5PD8-5ndk9BA",
+      "sent_at": 1798473525
     }
   },
   "uploaded": {
