@@ -17,6 +17,10 @@ class GeminiVoiceUnavailable(RuntimeError):
     """Gemini voice could not be made (usually the free daily quota is used up)."""
 
 
+class SplitFailed(RuntimeError):
+    """Gemini answered, but its audio could not be matched to the scenes (bad pauses or cut short)."""
+
+
 USED = []   # voice providers used in this run (shown in the Telegram review)
 
 
@@ -464,9 +468,23 @@ def _squeeze_pauses(wav_in, wav_out, max_gap=0.45, keep=0.30, thresh_db=-40):
     return removed
 
 
-def synthesize_batch(texts, outs, cfg):
-    """All scene narrations in one Gemini TTS request (saves the tiny free daily quota), then the audio is
-    cut at the pauses between scenes. Returns [(path, duration, None)]; raises so the caller can fall back."""
+def synthesize_batch(texts, outs, cfg, depth=0):
+    """All scene narrations in one Gemini TTS request (saves the tiny free daily quota). If that audio
+    cannot be split into scenes, the narration is read again in two halves (then quarters): shorter
+    texts are read completely and are easier to split. Quota/API errors are raised straight away."""
+    try:
+        return _synthesize_once(texts, outs, cfg, depth)
+    except SplitFailed as e:
+        if depth >= 2 or len(texts) < 4:
+            raise
+        mid = len(texts) // 2
+        log(f"TTS: {e}; reading these {len(texts)} scenes again in two parts")
+        return (synthesize_batch(texts[:mid], outs[:mid], cfg, depth + 1)
+                + synthesize_batch(texts[mid:], outs[mid:], cfg, depth + 1))
+
+
+def _synthesize_once(texts, outs, cfg, depth=0):
+    """One Gemini reading of `texts`, cut at the pauses between scenes. Returns [(path, duration, None)]."""
     work = pathlib.Path(outs[0]).parent
     wav = work / "narration_full.wav"
     def _end(t):
@@ -485,7 +503,7 @@ def synthesize_batch(texts, outs, cfg):
     # from it, so ask Gemini once more and keep whichever reading is complete.
     if words is not None:
         heard = sum(_nchars(w[2]) for w in words)
-        if heard < 0.75 * script_chars:
+        if heard < 0.75 * script_chars and depth == 0:
             log(f"TTS: Gemini stopped early (read about {100 * heard // max(script_chars, 1)}% of the script), asking again")
             retry = work / "narration_retry.wav"
             try:
@@ -495,9 +513,11 @@ def synthesize_batch(texts, outs, cfg):
                 log(f"TTS: second reading covers about {100 * heard2 // max(script_chars, 1)}%")
                 if heard2 > heard:
                     retry.replace(wav)
-                    words = words2
+                    words, heard = words2, heard2
             except (Exception, SystemExit) as e:
                 log(f"TTS: second Gemini reading failed: {str(e)[:160]}")
+        if heard < 0.70 * script_chars and depth < 2 and len(texts) >= 4:
+            raise SplitFailed(f"Gemini read only about {100 * heard // max(script_chars, 1)}% of the text")
     total = media_duration(wav)
     weights = [max(len(t.strip()), 1) for t in texts]
     cuts = None
@@ -517,7 +537,7 @@ def synthesize_batch(texts, outs, cfg):
         except RuntimeError as e:
             log(f"TTS batch split ({noise}dB, {ml}s): {e}")
     if cuts is None:
-        raise RuntimeError("could not split the Gemini narration into scenes")
+        raise SplitFailed("could not split the Gemini narration into scenes")
     # Gemini sometimes leaves a short glitch/crackle after the last word ("something disconnected" sound
     # at the end of the video). End the last scene just after the last spoken word instead of at the
     # end of the file.
