@@ -428,14 +428,9 @@ def fit_size(path, max_mb, workdir):
         kbps = max(kbps, 600)
         tmp = pathlib.Path(workdir) / "final_small.mp4"
         log(f"final video is {size_mb:.1f} MB, re-encoding at {kbps} kbps to fit {max_mb} MB")
-        # Two passes with a slower preset: clearly sharper picture than one fast pass at the same size.
-        stats = pathlib.Path(workdir) / "x264_2pass"
-        video = ["-c:v", "libx264", "-preset", "medium", "-b:v", f"{kbps}k",
-                 "-maxrate", f"{kbps * 2}k", "-bufsize", f"{kbps * 4}k", "-pix_fmt", "yuv420p",
-                 "-passlogfile", stats]
-        run(["ffmpeg", "-y", "-v", "error", "-i", path, *video, "-pass", "1", "-an", "-f", "null", "-"])
-        run(["ffmpeg", "-y", "-v", "error", "-i", path, *video, "-pass", "2",
-             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", tmp])
+        run(["ffmpeg", "-y", "-v", "error", "-i", path, "-c:v", "libx264", "-preset", "veryfast",
+             "-b:v", f"{kbps}k", "-maxrate", f"{int(kbps * 1.3)}k", "-bufsize", f"{kbps * 2}k",
+             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", tmp])
         if tmp.stat().st_size / 1048576 <= max_mb:
             tmp.replace(path)
             log(f"final video now {path.stat().st_size / 1048576:.1f} MB")
