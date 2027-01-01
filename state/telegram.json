@@ -93,6 +93,29 @@
       "description": "🎙 কণ্ঠ: gemini",
       "tags": [],
       "topic": "গাছেরা কি মাটির নিচে কথা বলতে পারে? উড ওয়াইড ওয়েবের রহস্য"
+    },
+    "257": {
+      "title": "ফোন কীভাবে দ্রুত অনুবাদ করে? ভাষা অনুবাদের পেছনের প্রযুক্তি",
+      "description": "স্মার্টফোন কীভাবে রিয়েল-টাইমে এক ভাষা থেকে অন্য ভাষায় অনুবাদ করে তার তিনটি মূল ধাপ এই ভিডিওতে ব্যাখ্যা করা হয়েছে। ট্রান্সফরমার আর্কিটেকচার এবং নিউরাল প্রসেসিং ইউনিটের ভূমিকা সম্পর্কে বিস্তারিত জানুন।\n\n#Translation #AI #Technology #Bengali #Shorts\n\nএই ভিডিও এআই দিয়ে তৈরি।\n\nVideo clips: Pixabay (pixabay.com)\n\nSources:\n- AWS - What is Speech to Text https://aws.amazon.com/what-is/speech-to-text/\n- IBM - Speech Recognition https://www.ibm.com/think/topics/speech-recognition/\n- Attention Is All You Need https://arxiv.org/abs/1706.03762\n- DeepMind WaveNet https://www.deepmind.com/blog/wavenet-a-generative-model-for-raw-audio\n- Google Translate Updates https://blog.google/products/translate/google-translate-110-new-languages/",
+      "tags": [
+        "Translation Technology",
+        "How Translation Works",
+        "Artificial Intelligence",
+        "Machine Translation",
+        "Google Translate",
+        "Neural Networks",
+        "Transformer Architecture",
+        "অনুবাদ প্রযুক্তি",
+        "কৃত্রিম বুদ্ধিমত্তা",
+        "টেকনোলজি",
+        "Bengali Science",
+        "Speech to Text",
+        "Text to Speech"
+      ],
+      "topic": "ফোন কীভাবে মুহূর্তে এক ভাষা থেকে আরেক ভাষায় অনুবাদ করে?",
+      "dir": "/home/runner/work/superautovid/superautovid/out/2027-01-01-ফোন-কীভাবে-মুহূর্তে-এক-ভাষা-থেকে-আরেক-ভা",
+      "video_file_id": "BAACAgUAAxkDAAIBAWs3xuz-VPDnmGOWXt-w7CROBI2NAAKYJAACqly5VUdH3wfFMMzhPQQ",
+      "sent_at": 1798817517
     }
   },
   "uploaded": {
